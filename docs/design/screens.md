@@ -37,7 +37,7 @@ Checks: refresh during a hold without resetting time; recover after service rest
 
 Checks: reject cycles and cross-version links without partial saves; keep references valid after reordering; show all steps at narrow widths; preserve a published version when editing through a new draft.
 
-Current local slice: edit ordered step title/instructions, dependency links, and timing anchors in a draft; move rows with keyboard-accessible buttons while retaining stable IDs. It does not yet model duration, offset, action type, vessel role, step targets, confirmation requirement, publication, or batch start.
+The draft editor supports ordered steps, dependencies, timing anchors, planned durations, anchor-start offsets, and ingredient portions. It shows elapsed and remaining time when the anchor duration is known, and flags offsets that exceed a shortened duration. Action type, vessel role, targets, confirmation, publishing, and batch start remain planned.
 
 ## UI-03: Batch review and tastings
 

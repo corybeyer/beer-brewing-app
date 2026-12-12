@@ -16,7 +16,7 @@ from brewery_domain.conversion_proposals import (
     StaleConversionProposal,
 )
 from brewery_domain.recipes import DraftConflict
-from tests.fixtures.postgres_support import PostgreSQLTestCase
+from tests.fixtures.postgres_support import PostgreSQLTestCase, untimed_recipe_schema
 from tests.fixtures.proposal_support import proposal, seed_proposal
 
 
@@ -180,12 +180,14 @@ class ConversionProposalStorageTests(PostgreSQLTestCase):
 
     def test_populated_upgrade_empty_downgrade_and_populated_refusal(self):
         command.downgrade(self.config, '0003_fermentable_catalogue')
-        value = seed_proposal(self.engine)
+        with untimed_recipe_schema(self.engine):
+            value = seed_proposal(self.engine)
         command.upgrade(self.config, 'head')
         command.upgrade(self.config, 'head')
         self.assertEqual(self.recipes.load('v1'), value.original)
         command.downgrade(self.config, '0003_fermentable_catalogue')
-        self.assertEqual(self.recipes.load('v1'), value.original)
+        with untimed_recipe_schema(self.engine):
+            self.assertEqual(self.recipes.load('v1'), value.original)
         command.upgrade(self.config, 'head')
         self.store.append(value)
         with self.assertRaisesRegex(RuntimeError, 'Proposal data exists'):
@@ -193,6 +195,20 @@ class ConversionProposalStorageTests(PostgreSQLTestCase):
         self.assertEqual(self.store.load(value.id), value)
         with self.engine.connect() as connection:
             self.assertEqual(connection.execute(text('SELECT version_num FROM alembic_version')).scalar_one(), SCHEMA_REVISION)
+
+    def test_timing_downgrade_preserves_a_timed_proposal_after_live_timing_is_cleared(self):
+        value = seed_proposal(self.engine)
+        original = value.original.draft
+        timed_steps = (replace(original.plan.steps[0], duration_seconds=3600), *original.plan.steps[1:])
+        timed_draft = replace(original, plan=replace(original.plan, steps=timed_steps))
+        saved = self.recipes.save(timed_draft, value.original.edit_revision)
+        proposed = replace(value.proposed, plan=replace(value.proposed.plan, steps=timed_steps))
+        timed = replace(value, original=saved, proposed=proposed)
+        self.store.append(timed)
+        self.recipes.save(original, saved.edit_revision)
+        with self.assertRaisesRegex(RuntimeError, 'Recipe step timing exists'):
+            command.downgrade(self.config, '0005_recipe_details')
+        self.assertEqual(self.store.load(timed.id), timed)
 
     def test_downgrade_waits_for_inflight_append_and_refuses_data_loss(self):
         value = seed_proposal(self.engine)
@@ -209,7 +225,7 @@ class ConversionProposalStorageTests(PostgreSQLTestCase):
             try:
                 self.assertTrue(held.wait(5))
                 downgrading = workers.submit(command.downgrade, self.config, '0003_fermentable_catalogue')
-                # The details migration locks recipe_version before the proposal table.
+                # Downgrade locks recipe_version before the dependent tables.
                 # Observe that first lock while the append still holds its shared version lock.
                 self.wait_blocked('LOCK TABLE recipe_version%')
             finally:

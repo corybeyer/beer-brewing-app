@@ -1,10 +1,16 @@
 # Current development status
 
-As of November 27, 2026 (America/Chicago). This is a development snapshot, not a live production health report.
+As of December 11, 2026 (America/Chicago). This is a development snapshot.
 
-## Current work: M2 recipe name search
+## Current work: M2 draft step timing
 
-The Recipes library searches the complete draft collection by literal, case-insensitive name substring. Search resets pagination and leaves the open editor intact. The step portion editor merged in PR #24 at `8ebc77a`.
+The step editor previews optional duration and elapsed offset from an anchor's start. A shortened anchor that invalidates an offset requires correction before saving. Migration `0006_step_timing` preserves existing untimed drafts and proposal snapshots. The new schema requires a reviewed operations update before merge. See [draft timing](../requirements/recipe-plan-validation.md#draft-step-timing) and the [rollout procedure](../../infrastructure/deployment/production/ROLLOUT.md#upgrading-installed-operations-before-the-step-timing-release).
+
+The first [PR #26 CI run](https://github.com/corybeyer/beer-brewing-app/actions/runs/48919199663) exposed a historical rollout fixture that queried timing columns before the migration. Both pre-timing draft fixtures now use the step table from their actual schema. A disposable PostgreSQL 17 run executed the fixtures as the restricted application role at revisions `0002` through `0004` and verified their records after upgrading to `0006`. The Docker rollout still requires CI verification.
+
+## M2 recipe name search
+
+The Recipes library searches the complete draft collection by literal, case-insensitive name substring. Search resets pagination and leaves the open editor intact. [PR #25](https://github.com/corybeyer/beer-brewing-app/pull/25) merged at `2d838f4` after passing PR CI.
 
 ## M2 ingredient portions on recipe steps
 

@@ -114,6 +114,33 @@ test('edit and reorder recipe steps while retaining dependency identity', async 
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
 });
 
+test('plan a boil duration and anchor offset and review a shortened anchor', async ({ page }) => {
+  await server(page);
+  await newDraft(page);
+  await page.getByRole('button', { name: 'Add step', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Step 1 title', exact: true }).fill('Boil');
+  const duration = page.getByRole('spinbutton', { name: 'Step 1 duration (seconds)', exact: true });
+  await duration.fill('3600');
+  await page.getByRole('button', { name: 'Add step', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Step 2 title', exact: true }).fill('Late hops');
+  const offset = page.getByRole('spinbutton', { name: 'Step 2 offset (seconds)', exact: true });
+  await expect(offset).toBeDisabled();
+  await page.getByRole('combobox', { name: 'Step 2 timing anchor', exact: true }).selectOption({ label: 'Boil' });
+  await offset.fill('2700');
+  await expect(page.getByText('45 min after anchor start · 15 min remaining')).toBeVisible();
+  await duration.fill('2400');
+  await expect(page.getByText(/Review the offset because it exceeds the anchor duration/)).toBeVisible();
+  await offset.fill('1500');
+  await expect(page.getByText('25 min after anchor start · 15 min remaining')).toBeVisible();
+  await page.getByRole('button', { name: 'Save steps', exact: true }).click();
+  await expect(page.getByText('Steps saved.', { exact: true })).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Open untitled draft', exact: true }).click();
+  await expect(duration).toHaveValue('2400');
+  await expect(offset).toHaveValue('1500');
+  await expect(page.getByText('25 min after anchor start · 15 min remaining')).toBeVisible();
+});
+
 test('split an ingredient across steps and keep the exact portions after reorder and reload', async ({ page }) => {
   const api = await server(page);
   await newDraft(page);

@@ -149,8 +149,10 @@ export async function applyConversion(versionId: string, proposalId: string, exp
   return parseOverview(await request(`${endpoint}/${encodeURIComponent(versionId)}/conversion-proposals/${encodeURIComponent(proposalId)}/apply`, signal, 'POST', { expected_revision: expectedRevision }));
 }
 
+export const maxStepSeconds = 604800;
+export interface StepTiming { duration_seconds: number | null; offset_seconds: number | null }
 export interface RecipeStep { id: string; title: string | null; instructions: string | null;
-  dependencies: string[]; anchor_step_id: string | null }
+  dependencies: string[]; anchor_step_id: string | null; timing?: StepTiming | null }
 export interface StepAddition { step_id: string; ingredient_id: string; quantity: string | null; unit: string | null }
 export const maxStepAdditions = 500;
 export interface StepList extends IngredientList {
@@ -163,8 +165,12 @@ function parseSteps(value: unknown, versionId: string): StepList {
   }
   const { ingredients } = parseIngredients(value, versionId);
   const { steps, additions, linked_addition_step_ids: linked } = value;
+  const seconds = (amount: unknown) => amount === null ||
+    typeof amount === 'number' && Number.isInteger(amount) && amount >= 0 && amount <= maxStepSeconds;
   if (!steps.every((step) => object(step) && typeof step.id === 'string' && step.id.length > 0 &&
         nullableText(step.title) && nullableText(step.instructions) && nullableText(step.anchor_step_id) &&
+        (step.timing === undefined || step.timing === null || object(step.timing) &&
+          seconds(step.timing.duration_seconds) && seconds(step.timing.offset_seconds)) &&
         Array.isArray(step.dependencies) && step.dependencies.every((id) => typeof id === 'string' && id.length > 0) &&
         new Set(step.dependencies).size === step.dependencies.length)) {
     throw new RecipeRequestError('invalid_response', 'The recipe steps could not be read. Please retry.');

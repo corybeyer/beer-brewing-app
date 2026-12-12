@@ -17,7 +17,7 @@ from brewery_domain.fermentable_catalogue import CatalogConflict, CatalogUnavail
 from brewery_domain.recipe_plan import RecipePlan
 from brewery_domain.recipes import RecipeDraft
 from tests.fixtures.catalogue_support import grain, extract
-from tests.fixtures.postgres_support import PostgreSQLTestCase
+from tests.fixtures.postgres_support import PostgreSQLTestCase, untimed_recipe_schema
 
 
 class FermentableCatalogStorageTests(PostgreSQLTestCase):
@@ -131,7 +131,8 @@ class FermentableCatalogStorageTests(PostgreSQLTestCase):
         recipes = PostgresRecipeDraftStore(self.engine)
         recipes.create(draft)
         command.downgrade(self.config, '0002_recipe_drafts')
-        self.assertEqual(recipes.load('retained-version').draft, draft)
+        with untimed_recipe_schema(self.engine):
+            self.assertEqual(recipes.load('retained-version').draft, draft)
         with self.engine.connect() as connection:
             self.assertIsNone(connection.execute(text("SELECT to_regclass('fermentable_revision')")).scalar_one())
         command.upgrade(self.config, 'head')

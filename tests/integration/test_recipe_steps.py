@@ -2,6 +2,7 @@
 from dataclasses import replace
 from decimal import Decimal
 import json
+from alembic import command
 
 from brewery_api.recipe_http import MAX_STEP_BODY_BYTES
 from brewery_database.recipes import PostgresRecipeDraftStore
@@ -10,6 +11,49 @@ from tests.integration.test_recipe_http import PATH, RecipeHTTPTestCase
 
 
 class RecipeStepTests(RecipeHTTPTestCase):
+    def test_step_timing_round_trips_and_rejects_an_offset_beyond_a_shortened_anchor(self):
+        store, endpoint, original = self.step_fixture()
+        mash, boil = original['steps']
+        self.assertIsNone(mash['timing'])
+        self.assertIsNone(boil['timing'])
+        mash['timing'] = {'duration_seconds': 3600, 'offset_seconds': None}
+        boil['timing'] = {'duration_seconds': None, 'offset_seconds': 2700}
+        body = {'expected_revision': 2, 'steps': [boil, mash]}
+        saved = self.client.patch(endpoint, json=body)
+        self.assertEqual(saved.status_code, 200, saved.text)
+        self.assertEqual(saved.json()['steps'], [boil, mash])
+        self.assertEqual(store.load(original['version_id']).draft.plan.steps[0].offset_seconds, 2700)
+        shorter = {**mash, 'timing': {'duration_seconds': 2400, 'offset_seconds': None}}
+        rejected = self.client.patch(endpoint, json={'expected_revision': 3, 'steps': [boil, shorter]})
+        self.assertEqual(rejected.status_code, 422, rejected.text)
+        self.assertEqual(rejected.json()['error']['issues'][0]['code'], 'offset_after_anchor')
+        self.assertEqual(self.client.get(endpoint).json(), saved.json())
+        no_anchor = self.client.patch(endpoint, json={'expected_revision': 3,
+            'steps': [{**boil, 'anchor_step_id': None}, mash]})
+        self.assertEqual(no_anchor.status_code, 422, no_anchor.text)
+        self.assertEqual(no_anchor.json()['error']['issues'][0]['code'], 'missing_anchor')
+        for invalid in (-1, True, 604801, 0.5):
+            response = self.client.patch(endpoint, json={'expected_revision': 3, 'steps': [
+                boil, {**mash, 'timing': {'duration_seconds': invalid, 'offset_seconds': None}}]})
+            self.assertEqual(response.status_code, 422, response.text)
+        legacy_rows = [{key: value for key, value in row.items() if key != 'timing'} for row in [boil, mash]]
+        legacy = self.client.patch(endpoint, json={'expected_revision': 3, 'steps': legacy_rows})
+        self.assertEqual(legacy.status_code, 200, legacy.text)
+        self.assertEqual(legacy.json()['steps'], [boil, mash])
+        cleared = self.client.patch(endpoint, json={'expected_revision': 4,
+            'steps': [{**boil, 'timing': None}, shorter]})
+        self.assertEqual(cleared.status_code, 200, cleared.text)
+        self.assertIsNone(cleared.json()['steps'][0]['timing'])
+        with self.assertRaisesRegex(RuntimeError, 'Recipe step timing exists'):
+            command.downgrade(self.config, '0005_recipe_details')
+        self.assertEqual(self.client.get(endpoint).json(), cleared.json())
+
+    def test_timing_migration_preserves_populated_details_schema(self):
+        _, endpoint, original = self.step_fixture()
+        command.downgrade(self.config, '0005_recipe_details')
+        command.upgrade(self.config, 'head')
+        self.assertEqual(self.client.get(endpoint).json(), original)
+
     def step_fixture(self):
         draft = self.create().json()
         store = PostgresRecipeDraftStore(self.engine)

@@ -21,6 +21,7 @@ _TYPES = {kind.__name__: kind for kind in (
 )}
 _DECIMAL = re.compile(r'-?[0-9]{1,24}(?:\.[0-9]{1,24})?(?:[eE][+-]?[0-9]{1,2})?\Z')
 _INTEGER = re.compile(r'-?(?:0|[1-9][0-9]{0,154})\Z')
+_STEP_TIMING = {'duration_seconds', 'offset_seconds'}
 
 
 def _size(document):
@@ -56,8 +57,10 @@ def encode_proposal(value: ConversionProposal) -> dict:
         kind = _TYPES.get(type(item).__name__)
         if kind is not type(item):
             raise ValueError('Unsupported proposal document value.')
-        return {'type': kind.__name__, 'fields': {field.name: encode(getattr(item, field.name), depth + 1)
-                                                 for field in fields(kind)}}
+        values = {field.name: encode(getattr(item, field.name), depth + 1) for field in fields(kind)}
+        if kind is Step and all(values[key] is None for key in _STEP_TIMING):
+            values = {key: value for key, value in values.items() if key not in _STEP_TIMING}
+        return {'type': kind.__name__, 'fields': values}
 
     document = encode(value)
     _size(document)
@@ -107,7 +110,11 @@ def decode_proposal(document: dict) -> ConversionProposal:
         if set(item) != {'type', 'fields'} or not isinstance(item['type'], str):
             raise ValueError('Unknown proposal document tag.')
         kind = _TYPES.get(item['type'])
-        if kind is None or type(item['fields']) is not dict or set(item['fields']) != {field.name for field in fields(kind)}:
+        if kind is None or type(item['fields']) is not dict:
+            raise ValueError('Unknown proposal type or fields.')
+        expected = {field.name for field in fields(kind)}
+        supplied = set(item['fields'])
+        if supplied != expected and (kind is not Step or supplied != expected - _STEP_TIMING):
             raise ValueError('Unknown proposal type or fields.')
         return kind(**{key: decode(child, depth + 1) for key, child in item['fields'].items()})
 
