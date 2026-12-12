@@ -12,6 +12,7 @@ import { IngredientEditor } from './IngredientEditor';
 import { ConversionPicker } from './ConversionPicker';
 import { StepEditor } from './StepEditor';
 import { RecipeDetailsEditor } from './RecipeDetailsEditor';
+import { RecipePublicationCheck } from './RecipePublicationCheck';
 import './RecipeLibrary.css';
 
 type Selection = { kind: 'create' } | { kind: 'open'; id: string };
@@ -228,6 +229,9 @@ export function RecipeLibrary({ active = true }: { active?: boolean }) {
             setSelected((current) => current && current.version_id === value.version_id && current.edit_revision === value.edit_revision - 1
               ? { ...current, edit_revision: value.edit_revision } : current);
           }} />}
+        {selected && <RecipePublicationCheck key={`${selected.version_id}-${selected.edit_revision}`}
+          draft={selected} unsaved={dirty} disabled={busy !== null || planBusy || conversionBusy || conflict || latest !== null}
+          onReload={() => perform({ kind: 'open', id: selected.version_id })} />}
         <InlineNote icon="shield">Advice for your brew.<br /><strong>You’re always in control.</strong></InlineNote>
       </aside>
     </div>

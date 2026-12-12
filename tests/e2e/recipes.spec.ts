@@ -240,6 +240,44 @@ test('step conflict review keeps remote changes to the section left unedited loc
   expect(api.additions.get(id)?.[0].quantity).toBe('1.25');
 });
 
+test('publication checks use the saved draft revision and leave its status alone', async ({ page }) => {
+  const api = await server(page);
+  const revisions: number[] = [];
+  await page.route('**/publication-check?*', (route) => {
+    const url = new URL(route.request().url());
+    const expected = Number(url.searchParams.get('expected_revision'));
+    const draft = [...api.drafts.values()][0];
+    revisions.push(expected);
+    if (expected !== draft.edit_revision) {
+      return route.fulfill({ status: 409, json: failure('conflict', 'The recipe draft edit revision is stale.') });
+    }
+    const issues = draft.name ? [] : [{ path: 'name', code: 'required_for_publication', message: 'Add a recipe name.' }];
+    return route.fulfill({ json: { version_id: draft.version_id, edit_revision: expected, checks_pass: issues.length === 0, issues } });
+  });
+  await newDraft(page);
+  const check = page.getByRole('button', { name: 'Check draft for publication', exact: true });
+  await check.click();
+  await expect(page.getByText('Add a recipe name.', { exact: true })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Recipe name', exact: true }).fill('Garage pale');
+  await expect(check).toBeDisabled();
+  await expect(page.getByText('Save your draft changes before checking.')).toBeVisible();
+  await page.getByRole('button', { name: 'Save overview', exact: true }).click();
+  await check.click();
+  await expect(page.getByText('All draft checks passed.')).toBeVisible();
+  const draft = [...api.drafts.values()][0];
+  expect(draft.status).toBe('draft');
+  api.drafts.set(draft.version_id, { ...draft, name: 'Updated pale', edit_revision: 3 });
+  await check.click();
+  await expect(page.getByRole('alert')).toContainText('This draft changed elsewhere.');
+  await expect(page.getByText('All draft checks passed.')).toHaveCount(0);
+  await expect(check).toBeDisabled();
+  await page.getByRole('button', { name: 'Reload saved draft' }).click();
+  await expect(page.getByRole('textbox', { name: 'Recipe name', exact: true })).toHaveValue('Updated pale');
+  await check.click();
+  await expect(page.getByText('All draft checks passed.')).toBeVisible();
+  expect(revisions).toEqual([1, 2, 2, 3]);
+});
+
 test('recipe name search finds a draft beyond the first page and restores the library when cleared', async ({ page }) => {
   const api = await server(page);
   for (let index = 0; index < 51; index += 1) {

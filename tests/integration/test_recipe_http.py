@@ -34,6 +34,30 @@ class RecipeHTTPTestCase(PostgreSQLTestCase):
 
 
 class RecipeHTTPTests(RecipeHTTPTestCase):
+    def test_publication_check_is_read_only_and_bound_to_the_saved_revision(self):
+        draft = self.create().json()
+        version = draft['version_id']
+        endpoint = f'{PATH}/{version}/publication-check'
+        response = self.client.get(endpoint, params={'expected_revision': 1})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.headers['cache-control'], 'no-store')
+        self.assertFalse(response.json()['checks_pass'])
+        self.assertEqual([issue['path'] for issue in response.json()['issues']], ['name', 'ingredients', 'steps'])
+        store = PostgresRecipeDraftStore(self.engine)
+        original = store.load(version)
+        plan = RecipePlan(version,
+            ingredients=(Ingredient('malt', version, Decimal('4'), 'kg', 'Pale malt', 'grain'),),
+            steps=(Step('mash', version, title='Mash', instructions='Mix crushed grain with hot water.'),))
+        saved = store.save(replace(original.draft, plan=plan, name='Pale ale'), 1)
+        self.assertEqual(self.client.get(endpoint, params={'expected_revision': 1}).status_code, 409)
+        self.assertEqual(self.client.get(endpoint, params={'expected_revision': 2}).json(),
+            {'version_id': version, 'edit_revision': 2, 'checks_pass': True, 'issues': []})
+        self.assertEqual(store.load(version), saved)
+        overview = self.client.get(f'{PATH}/{version}').json()
+        self.assertEqual((overview['status'], overview['edit_revision']), ('draft', 2))
+        self.assertEqual(self.client.get(endpoint).status_code, 422)
+        self.assertEqual(self.client.get(f'{PATH}/absent/publication-check', params={'expected_revision': 1}).status_code, 404)
+
     def test_name_search_filters_before_paging_and_treats_wildcards_as_text(self):
         for name in ('Dark % Lager', 'Dark _ Lager', 'Pale Ale', None):
             draft = self.create().json()

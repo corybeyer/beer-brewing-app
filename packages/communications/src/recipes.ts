@@ -11,6 +11,8 @@ const endpoint = '/api/v1/recipe-drafts';
 const object = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const nullableText = (value: unknown) => value === null || typeof value === 'string';
 const positiveInteger = (value: unknown) => Number.isSafeInteger(value) && Number(value) > 0;
+const isFieldIssue = (issue: unknown): issue is FieldIssue =>
+  object(issue) && typeof issue.path === 'string' && typeof issue.code === 'string' && typeof issue.message === 'string';
 
 export function parseOverview(value: unknown): RecipeOverview {
   if (!object(value) || typeof value.recipe_id !== 'string' || !value.recipe_id ||
@@ -30,8 +32,7 @@ async function request(path: string, signal: AbortSignal, method = 'GET', payloa
     const value: unknown = await response.json();
     if (!response.ok) {
       if (object(value) && object(value.error) && typeof value.error.code === 'string' && typeof value.error.message === 'string') {
-        const issues = Array.isArray(value.error.issues) ? value.error.issues.filter((issue): issue is FieldIssue =>
-          object(issue) && typeof issue.path === 'string' && typeof issue.code === 'string' && typeof issue.message === 'string') : [];
+        const issues = Array.isArray(value.error.issues) ? value.error.issues.filter(isFieldIssue) : [];
         throw new RecipeRequestError(value.error.code, value.error.message, issues);
       }
       throw new RecipeRequestError('unavailable', 'Recipe storage is unavailable. Please retry.');
@@ -72,6 +73,20 @@ export async function loadDraft(versionId: string, signal: AbortSignal): Promise
   if (value.version_id !== versionId) throw new RecipeRequestError('invalid_response', 'The returned draft does not match your selection. Please retry.');
   return value;
 }
+export interface PublicationCheck {
+  version_id: string; edit_revision: number; checks_pass: boolean; issues: FieldIssue[];
+}
+
+export async function checkPublication(draft: RecipeOverview, signal: AbortSignal): Promise<PublicationCheck> {
+  const path = `${endpoint}/${encodeURIComponent(draft.version_id)}/publication-check?expected_revision=${draft.edit_revision}`;
+  const value = await request(path, signal);
+  if (!object(value) || value.version_id !== draft.version_id || value.edit_revision !== draft.edit_revision ||
+      !Array.isArray(value.issues) || !value.issues.every(isFieldIssue) || value.checks_pass !== (value.issues.length === 0)) {
+    throw new RecipeRequestError('invalid_response', 'The publication check could not be verified. Please retry.');
+  }
+  return value as unknown as PublicationCheck;
+}
+
 export async function saveOverview(draft: RecipeOverview, name: string, description: string, signal: AbortSignal): Promise<RecipeOverview> {
   const value = parseOverview(await request(`${endpoint}/${encodeURIComponent(draft.version_id)}/overview`, signal, 'PATCH', {
     expected_revision: draft.edit_revision, name: name.trim() || null, description: description || null,

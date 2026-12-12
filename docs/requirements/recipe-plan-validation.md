@@ -48,3 +48,7 @@ M2/UI-02/UI-04 and AC-01/AC-02. A brewer can split one saved ingredient across s
 ## Draft step timing
 
 M2/UI-02 and AC-02. Duration and anchor-start offset are optional nonnegative whole seconds, bounded to seven days. Zero is explicit. An offset requires a version-local timing anchor. When the anchor duration is known, the offset must be within it. Changing the duration preserves the offset and updates the remaining-time preview. If the offset no longer fits, the step write fails until the brewer adjusts or clears it. Draft timing is stored as part of the step plan and preserved in conversion snapshots. Runtime timer scheduling and brewer confirmations remain M3 work.
+
+## Publication check
+
+M2/UI-02/UI-05 and AC-03 preparation. The check reviews the exact saved draft revision under [proposed ADR-0016](../architecture/decisions/0016-recipe-publication-check.md). An incomplete draft remains editable. To pass the current check, supply a recipe name, at least one ingredient and step, a name/category/quantity/unit for each ingredient, a title and instructions for each step, an explicit offset for any timing anchor, and an amount and unit for each scheduled portion. The existing structural rules also apply. The check returns field paths and actionable messages for missing or invalid values. Publication, version immutability, and batch snapshots remain separate work.
