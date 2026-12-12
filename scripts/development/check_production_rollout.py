@@ -15,27 +15,42 @@ from infrastructure.deployment.production.rollout import Deployment
 ROOT = Path(__file__).resolve().parents[2]
 
 
-PROPOSAL_FIXTURE = r"""
+PRE_TIMING_STORAGE = """
+import sqlalchemy as sa
+from brewery_config import database_url
+from brewery_database.connection import create_database_engine
+import brewery_database.recipes as recipes
+from brewery_domain.recipe_plan import Ingredient, RecipePlan
+from brewery_domain.recipes import RecipeDraft
+
+engine = create_database_engine(database_url())
+# Historical test images use today's adapter with an earlier physical schema.
+recipes._step = sa.Table('recipe_step', sa.MetaData(), autoload_with=engine)
+draft_store = recipes.PostgresRecipeDraftStore(engine)
+"""
+
+
+DRAFT_FIXTURE = PRE_TIMING_STORAGE + """
+draft = RecipeDraft('rollout-recipe', 1,
+    RecipePlan('rollout-version', (Ingredient('yeast', 'rollout-version'),)), 'Retained draft')
+assert draft_store.create(draft).draft == draft
+engine.dispose()
+"""
+
+
+PROPOSAL_FIXTURE = PRE_TIMING_STORAGE + """
 from dataclasses import replace
 from datetime import datetime, timezone
 from decimal import Decimal
 from fractions import Fraction
-import sqlalchemy as sa
-from brewery_config import database_url
-from brewery_database.connection import create_database_engine
 from brewery_database.catalogue import PostgresFermentableCatalog
-from brewery_database.recipes import PostgresRecipeDraftStore
-import brewery_database.recipes as recipes
 from brewery_database.proposals import PostgresConversionProposalStore
-from brewery_domain.recipe_plan import Ingredient, RecipePlan, Step, Addition
-from brewery_domain.recipes import RecipeDraft
+from brewery_domain.recipe_plan import Step, Addition
 from brewery_domain.conversion_proposals import ConversionProposal, IngredientConversion
 from brewery_domain.extract_conversion import Mass, FermentableYield, convert_fermentable
-engine = create_database_engine(database_url())
-# The proposal fixture runs on the physical pre-timing schema.
-recipes._step = sa.Table('recipe_step', sa.MetaData(), autoload_with=engine)
+
 source = Ingredient('extract', 'proposal-version', Decimal('3'), 'lb', 'Synthetic DME', 'other')
-original = PostgresRecipeDraftStore(engine).create(RecipeDraft('proposal-recipe', 1,
+original = draft_store.create(RecipeDraft('proposal-recipe', 1,
     RecipePlan('proposal-version', (source,), (Step('mash', 'proposal-version'),),
         (Addition('proposal-version', 'mash', 'extract', Decimal('1.5'), 'lb'),)), 'Synthetic conversion'))
 profile = PostgresFermentableCatalog(engine).load('rollout-grain-v1')
@@ -179,16 +194,7 @@ def main():
             assert len(mounts) == 1 and mounts[0]['Destination'] == '/run/secrets/app-password' and not mounts[0]['RW']
             database = json.loads(deployment.command('inspect', deployment.compose('ps', '-q', 'database').decode().strip()))[0]
             assert not database['NetworkSettings']['Ports'].get('5432/tcp')
-            deployment.compose('exec', '-T', 'brewery', 'python', '-c',
-                               'from brewery_config import database_url; '
-                               'from brewery_database.connection import create_database_engine; '
-                               'from brewery_database.recipes import PostgresRecipeDraftStore; '
-                               'from brewery_domain.recipes import RecipeDraft; '
-                               'from brewery_domain.recipe_plan import RecipePlan, Ingredient; '
-                               'engine=create_database_engine(database_url()); '
-                               'PostgresRecipeDraftStore(engine).create(RecipeDraft("rollout-recipe",1,'
-                               'RecipePlan("rollout-version",(Ingredient("yeast","rollout-version"),)),"Retained draft")); '
-                               'engine.dispose()')
+            deployment.compose('exec', '-T', 'brewery', 'python', '-c', DRAFT_FIXTURE)
             print('RUN: fail recipe-to-catalogue candidate, retain smoke fallback, then adopt catalogue API', flush=True)
             try:
                 deployment.deploy_images(tags['broken-catalogue'], tags['catalogue-operator'])
