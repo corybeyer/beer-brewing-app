@@ -134,11 +134,17 @@ class RecipeDraftService:
         return stored
 
     def update_steps(self, version_id: str, expected_revision: int,
-                     steps: tuple[Step, ...], additions: tuple[Addition, ...] | None = None) -> StoredDraft:
+                     steps: tuple[Step, ...], additions: tuple[Addition, ...] | None = None, *,
+                     preserve_timing: frozenset[str] = frozenset()) -> StoredDraft:
         current = self.load_steps(version_id)
         if current.edit_revision != expected_revision:
             raise DraftConflict('The recipe draft edit revision is stale.')
         original = current.draft.plan
+        if preserve_timing:
+            previous = {step.id: step for step in original.steps if step.id in preserve_timing}
+            steps = tuple(replace(step, duration_seconds=previous[step.id].duration_seconds,
+                                  offset_seconds=previous[step.id].offset_seconds)
+                          if step.id in previous else step for step in steps)
         if additions is not None:
             existing = Counter((item, item.quantity.as_tuple().exponent)
                                for item in original.additions if item.quantity is not None)

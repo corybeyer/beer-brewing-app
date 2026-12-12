@@ -2,7 +2,11 @@
 
 As of November 27, 2026 (America/Chicago). This is a development snapshot, not a live production health report.
 
-## Current work: M2 recipe name search
+## Current work: M2 draft step timing
+
+The step editor previews optional duration and elapsed offset from an anchor's start. A shortened anchor that invalidates an offset requires correction before saving. Migration `0006_step_timing` preserves existing untimed drafts and proposal snapshots. The new schema requires a reviewed operations update before merge. See [draft timing](../requirements/recipe-plan-validation.md#draft-step-timing) and the [rollout procedure](../../infrastructure/deployment/production/ROLLOUT.md#upgrading-installed-operations-before-the-step-timing-release).
+
+## M2 recipe name search
 
 The Recipes library searches the complete draft collection by literal, case-insensitive name substring. Search resets pagination and leaves the open editor intact. The step portion editor merged in PR #24 at `8ebc77a`.
 

@@ -62,6 +62,43 @@
       "title": "StepAdditionV1",
       "type": "object"
     },
+    "StepTimingV1": {
+      "additionalProperties": false,
+      "properties": {
+        "duration_seconds": {
+          "anyOf": [
+            {
+              "maximum": 604800,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Duration Seconds"
+        },
+        "offset_seconds": {
+          "anyOf": [
+            {
+              "maximum": 604800,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Offset Seconds"
+        }
+      },
+      "required": [
+        "duration_seconds",
+        "offset_seconds"
+      ],
+      "title": "StepTimingV1",
+      "type": "object"
+    },
     "StepV1": {
       "additionalProperties": false,
       "properties": {
@@ -117,6 +154,17 @@
             }
           ],
           "title": "Anchor Step Id"
+        },
+        "timing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StepTimingV1"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [

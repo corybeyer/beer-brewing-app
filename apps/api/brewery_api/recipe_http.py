@@ -24,7 +24,7 @@ from brewery_domain.conversion_proposals import (
 from brewery_domain.extract_conversion import FermentableYield
 from brewery_domain.fermentable_catalogue import CatalogUnavailable
 from brewery_domain.recipe_details import RecipeDetails, VolumeTarget, normalize_details
-from brewery_domain.recipe_plan import Addition, Ingredient, PlanIssue, Step
+from brewery_domain.recipe_plan import MAX_STEP_SECONDS, Addition, Ingredient, PlanIssue, Step
 from brewery_domain.recipes import (DraftConflict, DraftNotFound, InvalidDraft, RecipeDetailsService,
                                     RecipeDraftService, RecipeOverview, RecipeStorageUnavailable)
 
@@ -141,12 +141,18 @@ class ConversionResponseV1(StrictModel):
     weighing_note: str
 
 
+class StepTimingV1(StrictModel):
+    duration_seconds: Annotated[StrictInt, Field(ge=0, le=MAX_STEP_SECONDS)] | None
+    offset_seconds: Annotated[StrictInt, Field(ge=0, le=MAX_STEP_SECONDS)] | None
+
+
 class StepV1(StrictModel):
     id: Annotated[StrictStr, Field(min_length=1, max_length=128)]
     title: Annotated[StrictStr, Field(max_length=200)] | None
     instructions: Annotated[StrictStr, Field(max_length=2000)] | None
     dependencies: Annotated[list[Annotated[StrictStr, Field(min_length=1, max_length=128)]], Field(max_length=100)]
     anchor_step_id: Annotated[StrictStr, Field(min_length=1, max_length=128)] | None
+    timing: StepTimingV1 | None = None
 
 
 class StepAdditionV1(StrictModel):
@@ -353,7 +359,9 @@ def install_recipe_routes(application):
         additions = stored.draft.plan.additions
         return StepsV1(version_id=ingredients.version_id, edit_revision=stored.edit_revision,
             steps=[StepV1(id=item.id, title=item.title, instructions=item.instructions,
-                dependencies=list(item.dependencies), anchor_step_id=item.anchor_step_id)
+                dependencies=list(item.dependencies), anchor_step_id=item.anchor_step_id,
+                timing=StepTimingV1(duration_seconds=item.duration_seconds, offset_seconds=item.offset_seconds)
+                if item.duration_seconds is not None or item.offset_seconds is not None else None)
                 for item in stored.draft.plan.steps],
             linked_addition_step_ids=sorted({item.step_id for item in additions}),
             ingredients=ingredients.ingredients,
@@ -461,12 +469,17 @@ def install_recipe_routes(application):
     @router.patch('/{version_id}/steps', response_model=StepsV1)
     def update_steps(version_id: Annotated[str, Path(min_length=1, max_length=128)], payload: UpdateStepsV1, request: Request):
         steps = tuple(Step(item.id, version_id, tuple(item.dependencies), item.anchor_step_id,
-                           item.title, item.instructions) for item in payload.steps)
+                           item.title, item.instructions,
+                           duration_seconds=item.timing.duration_seconds if item.timing else None,
+                           offset_seconds=item.timing.offset_seconds if item.timing else None)
+                      for item in payload.steps)
+        preserved = frozenset(item.id for item in payload.steps if 'timing' not in item.model_fields_set)
         additions = None if payload.additions is None else tuple(
             Addition(version_id, item.step_id, item.ingredient_id,
                      Decimal(item.quantity) if item.quantity is not None else None, item.unit)
             for item in payload.additions)
-        return step_result(service(request).update_steps(version_id, payload.expected_revision, steps, additions))
+        return step_result(service(request).update_steps(version_id, payload.expected_revision, steps, additions,
+                                                         preserve_timing=preserved))
 
     @router.get('/{version_id}/details', response_model=RecipeDetailsV1)
     def load_details(version_id: Annotated[str, Path(min_length=1, max_length=128)], request: Request):

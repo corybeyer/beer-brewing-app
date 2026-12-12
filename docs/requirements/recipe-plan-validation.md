@@ -10,12 +10,12 @@ M2, UI-02/UI-04; domain-level support for AC-01/AC-02 under ADR-0001/ADR-0003/AD
 | --- | --- |
 | RecipePlan | `version_id`, `ingredients`, `steps`, `additions` |
 | Ingredient | `id`, `version_id`, optional `quantity`, `unit`, `name`, `category` |
-| Step | `id`, `version_id`, `dependencies` (step IDs), optional `anchor_step_id`, `title`, `instructions` |
+| Step | `id`, `version_id`, `dependencies` (step IDs), optional `anchor_step_id`, `title`, `instructions`, `duration_seconds`, `offset_seconds` |
 | Addition | `version_id`, `step_id`, `ingredient_id`, optional `quantity` and `unit` |
 
 Identifiers are nonempty strings without surrounding whitespace, unique within each ingredient/step collection. They are internal identifiers, not a commitment to a database key type. Supply the complete plan for one version, including disconnected and parallel steps. References resolve only inside that supplied version; matching names never repair a missing reference. All child records must declare the selected version.
 
-Dependencies and timing anchors form one directed graph. Self-references, missing steps, cross-version references, and cycles are rejected. Display order has no effect on reference identity or graph validity. A dependency and anchor to the same step are legal and count as one graph edge. Events, offsets, durations, confirmations, and schedule recalculation are later work.
+Dependencies and timing anchors form one directed graph. Self-references, missing steps, cross-version references, and cycles are rejected. Display order has no effect on reference identity or graph validity. A dependency and anchor to the same step are legal and count as one graph edge. Draft timing is defined below. Runtime events, confirmations, and schedule recalculation are later work.
 
 Quantities, when present, must be finite positive Python `Decimal` values. Binary floats, booleans, zero, negative values, NaN, and infinity are rejected. Portion quantities are summed exactly across all steps using rational arithmetic; totals may be less than or equal to the planned ingredient amount. Addition units must equal the ingredient's unit whenever both are supplied. Supported draft tokens are `g`, `kg`, `oz`, `lb`, `mL`, `L`, `US_fl_oz`, `US_gal`, `count`, `packet`. Ingredient categories are `grain`, `hops`, `yeast`, `other`, or absent. Grain/hops require mass units when supplied. Unknown tokens/categories are rejected. No implicit conversion occurs.
 
@@ -44,3 +44,7 @@ The M2/UI-04/UI-05 details slice stores optional nullable source text, ordered d
 ## Ingredient portions on steps
 
 M2/UI-02/UI-04 and AC-01/AC-02. A brewer can split one saved ingredient across steps using its saved unit. The step editor may retain a pending portion with no amount. A new amount requires a saved ingredient total and unit. The existing exact sum and version-local link rules apply across all steps. Steps, their ingredient choices, and portions are read under one draft revision. A portion write replaces the ordered portion collection with the step list in one transaction. Step-only writes preserve saved portions. A validation failure or edit conflict leaves the prior plan intact. See the [v1 step contract](../../packages/communications/contracts/recipes/v1/README.md#manual-step-editing).
+
+## Draft step timing
+
+M2/UI-02 and AC-02. Duration and anchor-start offset are optional nonnegative whole seconds, bounded to seven days. Zero is explicit. An offset requires a version-local timing anchor. When the anchor duration is known, the offset must be within it. Changing the duration preserves the offset and updates the remaining-time preview. If the offset no longer fits, the step write fails until the brewer adjusts or clears it. Draft timing is stored as part of the step plan and preserved in conversion snapshots. Runtime timer scheduling and brewer confirmations remain M3 work.

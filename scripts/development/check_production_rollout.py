@@ -20,16 +20,20 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from decimal import Decimal
 from fractions import Fraction
+import sqlalchemy as sa
 from brewery_config import database_url
 from brewery_database.connection import create_database_engine
 from brewery_database.catalogue import PostgresFermentableCatalog
 from brewery_database.recipes import PostgresRecipeDraftStore
+import brewery_database.recipes as recipes
 from brewery_database.proposals import PostgresConversionProposalStore
 from brewery_domain.recipe_plan import Ingredient, RecipePlan, Step, Addition
 from brewery_domain.recipes import RecipeDraft
 from brewery_domain.conversion_proposals import ConversionProposal, IngredientConversion
 from brewery_domain.extract_conversion import Mass, FermentableYield, convert_fermentable
 engine = create_database_engine(database_url())
+# The proposal fixture runs on the physical pre-timing schema.
+recipes._step = sa.Table('recipe_step', sa.MetaData(), autoload_with=engine)
 source = Ingredient('extract', 'proposal-version', Decimal('3'), 'lb', 'Synthetic DME', 'other')
 original = PostgresRecipeDraftStore(engine).create(RecipeDraft('proposal-recipe', 1,
     RecipePlan('proposal-version', (source,), (Step('mash', 'proposal-version'),),
@@ -57,7 +61,9 @@ def main():
                    check=True, capture_output=True)
     project = 'brewery-rollout-' + uuid.uuid4().hex[:12]
     tags = {name: project + ':' + name for name in
-            ('app', 'operator', 'smoke', 'broken', 'proposal-app', 'proposal-operator', 'broken-proposal', 'recipe-app', 'recipe-operator', 'broken-recipe', 'baseline-app', 'baseline-operator', 'catalogue-app', 'catalogue-operator', 'broken-catalogue')}
+            ('app', 'operator', 'smoke', 'broken', 'details-app', 'details-operator', 'broken-details',
+             'proposal-app', 'proposal-operator', 'broken-proposal', 'recipe-app', 'recipe-operator',
+             'broken-recipe', 'baseline-app', 'baseline-operator', 'catalogue-app', 'catalogue-operator', 'broken-catalogue')}
     with tempfile.TemporaryDirectory(prefix='brewery-rollout-') as directory:
         root = Path(directory)
         (root / 'secrets').mkdir(mode=0o700)
@@ -79,13 +85,24 @@ def main():
                 f'FROM {tags["app"]}\nENV WEB_ASSETS_DIRECTORY=/nonexistent\n').encode())
             # Fixtures reproduce reviewed earlier readiness/migration contracts.
             # They are synthetic fixtures, not previously published images.
-            deployment.command('build', '-t', tags['proposal-app'], '-', input=(
+            deployment.command('build', '-t', tags['details-app'], '-', input=(
                 f'FROM {tags["app"]}\nUSER root\n'
+                'RUN python -c "from pathlib import Path; import brewery_database.connection as c; '
+                'p=Path(c.__file__); p.write_text(p.read_text().replace(\'0006_step_timing\', \'0005_recipe_details\'))"\n'
+                'USER brewery\n').encode())
+            deployment.command('build', '-t', tags['details-operator'], '-', input=(
+                f'FROM {tags["operator"]}\nUSER root\n'
+                'RUN rm /srv/brewery/packages/database/migrations/versions/0006_step_timing.py\n'
+                'USER brewery\n').encode())
+            deployment.command('build', '-t', tags['broken-details'], '-', input=(
+                f'FROM {tags["details-app"]}\nENV WEB_ASSETS_DIRECTORY=/nonexistent\n').encode())
+            deployment.command('build', '-t', tags['proposal-app'], '-', input=(
+                f'FROM {tags["details-app"]}\nUSER root\n'
                 'RUN python -c "from pathlib import Path; import brewery_database.connection as c; '
                 'p=Path(c.__file__); p.write_text(p.read_text().replace(\'0005_recipe_details\', \'0004_conversion_proposals\'))"\n'
                 'USER brewery\n').encode())
             deployment.command('build', '-t', tags['proposal-operator'], '-', input=(
-                f'FROM {tags["operator"]}\nUSER root\n'
+                f'FROM {tags["details-operator"]}\nUSER root\n'
                 'RUN rm /srv/brewery/packages/database/migrations/versions/0005_recipe_details.py\n'
                 'USER brewery\n').encode())
             deployment.command('build', '-t', tags['broken-proposal'], '-', input=(
@@ -248,7 +265,7 @@ def main():
             deployment.validate_service('brewery')
             print('RUN: fail details candidate, retain smoke, then adopt details API', flush=True)
             try:
-                deployment.deploy_images(tags['broken'], tags['operator'])
+                deployment.deploy_images(tags['broken-details'], tags['details-operator'])
             except subprocess.CalledProcessError:
                 pass
             else:
@@ -266,10 +283,35 @@ def main():
                     assert response.code == 404
                 else:
                     raise RuntimeError(f'Incompatible details API path {path} survived smoke fallback')
+            deployment.deploy_images(tags['details-app'], tags['details-operator'])
+            print('RUN: fail timing candidate after migration, retain smoke, then adopt timing API', flush=True)
+            try:
+                deployment.deploy_images(tags['broken'], tags['operator'])
+            except subprocess.CalledProcessError:
+                pass
+            else:
+                raise RuntimeError('Broken timing candidate unexpectedly deployed')
+            assert deployment.revision() == '0006_step_timing'
+            assert not (root / 'state.json').exists()
+            with urlopen('http://127.0.0.1:' + port + '/health', timeout=5) as response:
+                assert response.status == 200
+            try:
+                urlopen('http://127.0.0.1:' + port + '/api/v1/readiness', timeout=5)
+            except HTTPError as response:
+                assert response.code == 404
+            else:
+                raise RuntimeError('Incompatible details API was not replaced by retained smoke')
             deployment.deploy_images(tags['app'], tags['operator'])
+            deployment.sql("UPDATE recipe_step SET duration_seconds = 3600 WHERE version_id = 'proposal-version'")
             backup = deployment.backup()
             assert json.loads((backup / 'metadata.json').read_text())['verified'] is True
-            print('RUN: reject details-to-proposal downgrade without changing production', flush=True)
+            print('RUN: reject timing-to-details and timing-to-proposal downgrades', flush=True)
+            try:
+                deployment.deploy_images(tags['details-app'], tags['details-operator'])
+            except ValueError:
+                pass
+            else:
+                raise RuntimeError('Reverse timing transition unexpectedly accepted')
             try:
                 deployment.deploy_images(tags['proposal-app'], tags['proposal-operator'])
             except ValueError:
@@ -297,6 +339,7 @@ def main():
             else:
                 raise RuntimeError('Legacy application did not replace the UI')
             deployment.deploy_images(tags['app'], tags['operator'])
+            assert deployment.sql("SELECT duration_seconds FROM recipe_step WHERE version_id = 'proposal-version'") == '3600'
             assert deployment.sql('SELECT note FROM rollout_fixture') == 'retained through rollout and restore'
             assert deployment.sql("SELECT name FROM recipe_version WHERE id = 'rollout-version'") == 'Retained draft'
             assert deployment.sql("SELECT count(*) FROM fermentable_component WHERE extract_revision_id = 'rollout-extract-v1'") == '1'
@@ -312,7 +355,7 @@ def main():
                 'assert value.original.draft.plan.ingredients[0].quantity != value.proposed.plan.ingredients[0].quantity; '
                 'engine.dispose()')
             assert not deployment.sql("SELECT datname FROM pg_database WHERE datname LIKE 'brew_verify_%'", 'postgres')
-            print('PASS: baseline-to-recipe-to-catalogue-to-proposal migration, populated proposal snapshot restore, incompatible/compatible recovery, '
+            print('PASS: baseline-through-step-timing migration, populated proposal and step snapshot restore, incompatible/compatible recovery, '
                   'reverse-transition rejection, and retained-data re-adoption', flush=True)
         finally:
             try:

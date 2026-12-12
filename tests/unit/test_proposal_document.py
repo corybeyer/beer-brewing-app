@@ -14,6 +14,18 @@ from tests.fixtures.proposal_support import proposal
 
 
 class ProposalDocumentTests(unittest.TestCase):
+    def test_step_timing_round_trips_and_untimed_steps_keep_the_legacy_shape(self):
+        value = proposal()
+        legacy = encode_proposal(value)
+        step = legacy['fields']['proposed']['fields']['plan']['fields']['steps'][0]
+        self.assertNotIn('duration_seconds', step['fields'])
+        self.assertEqual(decode_proposal(legacy), value)
+        timed = (replace(value.proposed.plan.steps[0], duration_seconds=3600), *value.proposed.plan.steps[1:])
+        originals = replace(value.original.draft, plan=replace(value.original.draft.plan, steps=timed))
+        proposed = replace(value.proposed, plan=replace(value.proposed.plan, steps=timed))
+        updated = replace(value, original=replace(value.original, draft=originals), proposed=proposed)
+        self.assertEqual(decode_proposal(encode_proposal(updated)), updated)
+
     def test_exact_round_trip_through_real_json_without_floats_or_mutable_collections(self):
         value = proposal()
         document = encode_proposal(value)

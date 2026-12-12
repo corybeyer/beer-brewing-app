@@ -9,12 +9,19 @@ from uuid import uuid4
 from alembic.config import Config
 import psycopg
 from psycopg import sql
-from sqlalchemy import create_engine, text
+from sqlalchemy import MetaData, Table, create_engine, text
 
 from brewery_config import database_url
+from brewery_database import recipes
 
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def untimed_recipe_schema(engine):
+    """Run predecessor fixtures with the physical step columns of their revision."""
+    step = Table('recipe_step', MetaData(), autoload_with=engine)
+    return patch.object(recipes, '_step', step)
 
 
 class PostgreSQLTestCase(unittest.TestCase):

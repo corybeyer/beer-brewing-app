@@ -1,13 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Card, SelectField, TextAreaField, TextField } from '@brewery/ui';
-import { loadSteps, maxStepAdditions, newCreationId, RecipeRequestError, saveSteps,
-  type RecipeIngredient, type RecipeStep, type StepAddition, type StepList } from '@brewery/communications/recipes';
+import { loadSteps, maxStepAdditions, maxStepSeconds, newCreationId, RecipeRequestError, saveSteps,
+  type RecipeIngredient, type RecipeStep, type StepAddition, type StepList, type StepTiming } from '@brewery/communications/recipes';
 
 type Props = { versionId: string; editRevision: number; disabled: boolean; onDirtyChange: (dirty: boolean) => void;
   onBusyChange: (busy: boolean) => void; onSaved: (steps: StepList) => void };
 const problem = (error: unknown) => error instanceof RecipeRequestError ? error : new RecipeRequestError('unavailable', 'Recipe steps could not be loaded or saved. Please retry.');
 type PortionRow = { key: string; value: StepAddition };
 const portionRows = (items: StepAddition[]): PortionRow[] => items.map((value) => ({ key: newCreationId(), value }));
+const emptyTiming: StepTiming = { duration_seconds: null, offset_seconds: null };
+
+function formatSeconds(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  const remainder = seconds % 60;
+  if (!minutes) return `${remainder} sec`;
+  return remainder ? `${minutes} min ${remainder} sec` : `${minutes} min`;
+}
+
+function timingOrNull(timing: StepTiming): StepTiming | null {
+  return timing.duration_seconds === null && timing.offset_seconds === null ? null : timing;
+}
 
 function ingredientLabel(item: RecipeIngredient, index: number) {
   const total = item.quantity !== null && item.unit ? `${item.quantity} ${item.unit} total` : 'total or unit missing';
@@ -85,6 +97,8 @@ export function StepEditor({ versionId, editRevision, disabled, onDirtyChange, o
     {latest && <Card className="content-card" aria-label="Latest saved steps"><h3>Latest saved steps</h3>
       {latest.steps.length === 0 ? <p>No steps saved.</p> : latest.steps.map((row, index) => <div key={row.id}>
         <p>{index + 1}. {row.title || 'Untitled step'}</p>
+        {row.timing?.duration_seconds != null && <p>Duration {formatSeconds(row.timing.duration_seconds)}</p>}
+        {row.timing?.offset_seconds != null && <p>Offset {formatSeconds(row.timing.offset_seconds)} after anchor start</p>}
         {latest.additions.map((item, position) => item.step_id === row.id && <p key={position}>
           {latest.ingredients.find((ingredient) => ingredient.id === item.ingredient_id)?.name || 'Unnamed ingredient'}
           {' · '}{item.quantity === null ? 'Amount pending' : [item.quantity, item.unit].filter(Boolean).join(' ')}
@@ -109,6 +123,8 @@ export function StepEditor({ versionId, editRevision, disabled, onDirtyChange, o
       {saved && rows.length === 0 && <p>No steps in this draft yet.</p>}
       {rows.map((row, index) => { const linked = additions.some((item) => item.step_id === row.id) || rows.some((candidate) => candidate.id !== row.id &&
         (candidate.anchor_step_id === row.id || candidate.dependencies.includes(row.id)));
+        const timing = row.timing ?? emptyTiming;
+        const anchorDuration = rows.find((step) => step.id === row.anchor_step_id)?.timing?.duration_seconds;
         return <Card className="content-card recipe-form" key={row.id} aria-label={`Step ${index + 1}`}>
         <h3>Step {index + 1}</h3>
         <TextField id={`recipe-step-title-${row.id}`} label={`Step ${index + 1} title`} maxLength={200} value={row.title ?? ''} disabled={formLocked} error={fieldError(index, 'title')} onChange={(event) => update(index, { title: event.target.value || null })} />
@@ -123,10 +139,29 @@ export function StepEditor({ versionId, editRevision, disabled, onDirtyChange, o
           {fieldError(index, 'dependencies') && <p id={`step-dependencies-error-${row.id}`} className="field-error">{fieldError(index, 'dependencies')}</p>}
         </div>
         <div className="recipe-field"><p><strong>Timing anchor</strong></p>
-          <SelectField label={`Step ${index + 1} timing anchor`} value={row.anchor_step_id ?? ''} disabled={formLocked} onChange={(event) => update(index, { anchor_step_id: event.target.value || null })}>
+          <SelectField label={`Step ${index + 1} timing anchor`} value={row.anchor_step_id ?? ''} disabled={formLocked} onChange={(event) => {
+            const anchor = event.target.value || null;
+            update(index, { anchor_step_id: anchor, timing: anchor ? row.timing : timingOrNull({ ...timing, offset_seconds: null }) });
+          }}>
             <option value="">No anchor</option>{rows.filter((candidate) => candidate.id !== row.id).map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.title || `Step ${rows.findIndex((item) => item.id === candidate.id) + 1}`}</option>)}
           </SelectField>{fieldError(index, 'anchor_step_id') && <p className="field-error">{fieldError(index, 'anchor_step_id')}</p>}
         </div>
+        <TextField label={`Step ${index + 1} duration (seconds)`} type="number" min={0} max={maxStepSeconds} step={1}
+          hint={timing.duration_seconds === null ? 'Optional planned duration · 3,600 seconds is 60 minutes' : formatSeconds(timing.duration_seconds)}
+          value={timing.duration_seconds ?? ''} disabled={formLocked} error={fieldError(index, 'timing.duration_seconds')}
+          onChange={(event) => update(index, { timing: timingOrNull({ ...timing,
+            duration_seconds: event.target.value === '' ? null : event.target.valueAsNumber }) })} />
+        <TextField label={`Step ${index + 1} offset (seconds)`} type="number" min={0} max={maxStepSeconds} step={1}
+          hint={row.anchor_step_id ? 'Elapsed time after the timing anchor starts' : 'Choose a timing anchor to enter an offset'}
+          value={timing.offset_seconds ?? ''} disabled={formLocked || row.anchor_step_id === null} error={fieldError(index, 'timing.offset_seconds')}
+          onChange={(event) => update(index, { timing: timingOrNull({ ...timing,
+            offset_seconds: event.target.value === '' ? null : event.target.valueAsNumber }) })} />
+        {timing.offset_seconds !== null && <p aria-live="polite">
+          {formatSeconds(timing.offset_seconds)} after anchor start
+          {anchorDuration != null && (timing.offset_seconds > anchorDuration
+            ? ' · Review the offset because it exceeds the anchor duration.'
+            : ` · ${formatSeconds(anchorDuration - timing.offset_seconds)} remaining`)}
+        </p>}
         <div className="recipe-form">
           <h4>Ingredient portions</h4>
           {ingredients.length === 0 && <p className="muted">Save ingredients to assign them to this step.</p>}
@@ -177,7 +212,7 @@ export function StepEditor({ versionId, editRevision, disabled, onDirtyChange, o
       </Card>; })}
       <div className="recipe-actions"><Button id="add-recipe-step" variant="secondary" disabled={formLocked || !saved || rows.length >= 100} onClick={() => {
         const id = newCreationId(); focusId.current = `recipe-step-title-${id}`;
-        setRows((old) => [...old, { id, title: null, instructions: null, dependencies: [], anchor_step_id: null }]);
+        setRows((old) => [...old, { id, title: null, instructions: null, dependencies: [], anchor_step_id: null, timing: null }]);
       }}>Add step</Button>
         <Button type="submit" busy={busy && dirty} disabled={!dirty || formLocked || conflict}>{busy ? 'Saving steps…' : 'Save steps'}</Button>
       </div>

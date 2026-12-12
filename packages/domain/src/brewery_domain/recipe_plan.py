@@ -13,6 +13,7 @@ from fractions import Fraction
 MASS_UNITS = frozenset({'g', 'kg', 'oz', 'lb'})
 UNITS = MASS_UNITS | frozenset({'mL', 'L', 'US_fl_oz', 'US_gal', 'count', 'packet'})
 INGREDIENT_CATEGORIES = frozenset({'grain', 'hops', 'yeast', 'other'})
+MAX_STEP_SECONDS = 7 * 24 * 60 * 60
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,8 @@ class Step:
     anchor_step_id: str | None = None
     title: str | None = None
     instructions: str | None = None
+    duration_seconds: int | None = None
+    offset_seconds: int | None = None
 
 
 @dataclass(frozen=True)
@@ -118,7 +121,22 @@ def validate_plan(plan: RecipePlan) -> tuple[PlanIssue, ...]:
 
     # Edges combine dependencies and timing anchors, independent of display order.
     edges = {key: set() for key in steps}
+    def valid_seconds(value):
+        return type(value) is int and 0 <= value <= MAX_STEP_SECONDS
+
     for index, step in enumerate(plan.steps):
+        path = f'steps[{index}]'
+        if step.duration_seconds is not None and not valid_seconds(step.duration_seconds):
+            issue('invalid_duration', path + '.timing.duration_seconds', 'Use whole seconds from 0 through 604800.')
+        if step.offset_seconds is not None:
+            anchor = steps.get(step.anchor_step_id)
+            offset_path = path + '.timing.offset_seconds'
+            if not valid_seconds(step.offset_seconds):
+                issue('invalid_offset', offset_path, 'Use whole seconds from 0 through 604800.')
+            elif step.anchor_step_id is None:
+                issue('missing_anchor', offset_path, 'Select a timing anchor for this offset.')
+            elif anchor is not None and valid_seconds(anchor.duration_seconds) and step.offset_seconds > anchor.duration_seconds:
+                issue('offset_after_anchor', offset_path, 'Review this offset. It exceeds the anchor duration.')
         references = [(key, f'steps[{index}].dependencies[{offset}]')
                       for offset, key in enumerate(step.dependencies)]
         if step.anchor_step_id is not None:

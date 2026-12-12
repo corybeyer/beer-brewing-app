@@ -32,7 +32,8 @@ _step = sa.Table('recipe_step', _metadata,
                 sa.Column('version_id', sa.Text, primary_key=True),
                 sa.Column('id', sa.Text, primary_key=True), sa.Column('position', sa.Integer),
                 sa.Column('title', sa.Text), sa.Column('instructions', sa.Text),
-                sa.Column('anchor_step_id', sa.Text))
+                sa.Column('anchor_step_id', sa.Text), sa.Column('duration_seconds', sa.Integer),
+                sa.Column('offset_seconds', sa.Integer))
 _dependency = sa.Table('recipe_step_dependency', _metadata,
                       sa.Column('version_id', sa.Text, primary_key=True),
                       sa.Column('step_id', sa.Text, primary_key=True),
@@ -68,6 +69,9 @@ def _write_plan(connection, plan):
     steps = [dict(version_id=plan.version_id, id=item.id, position=index,
                   title=item.title, instructions=item.instructions, anchor_step_id=item.anchor_step_id)
              for index, item in enumerate(plan.steps, 1)]
+    if any(item.duration_seconds is not None or item.offset_seconds is not None for item in plan.steps):
+        for row, item in zip(steps, plan.steps):
+            row.update(duration_seconds=item.duration_seconds, offset_seconds=item.offset_seconds)
     dependencies = [dict(version_id=plan.version_id, step_id=step.id,
                          required_step_id=key, position=index)
                     for step in plan.steps for index, key in enumerate(dict.fromkeys(step.dependencies), 1)]
@@ -93,7 +97,9 @@ def _read_plan(connection, version_id):
                                    name=row['name'], category=row['category']) for row in rows(_ingredient))
     steps = tuple(Step(id=row['id'], version_id=version_id,
                        dependencies=tuple(dependencies[row['id']]), anchor_step_id=row['anchor_step_id'],
-                       title=row['title'], instructions=row['instructions']) for row in rows(_step))
+                       title=row['title'], instructions=row['instructions'],
+                       duration_seconds=row.get('duration_seconds'), offset_seconds=row.get('offset_seconds'))
+                  for row in rows(_step))
     additions = tuple(Addition(version_id, row['step_id'], row['ingredient_id'],
                                row['quantity'], row['unit']) for row in rows(_addition))
     return RecipePlan(version_id, ingredients, steps, additions)
