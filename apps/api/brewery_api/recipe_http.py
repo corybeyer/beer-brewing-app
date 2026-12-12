@@ -25,6 +25,7 @@ from brewery_domain.extract_conversion import FermentableYield
 from brewery_domain.fermentable_catalogue import CatalogUnavailable
 from brewery_domain.recipe_details import RecipeDetails, VolumeTarget, normalize_details
 from brewery_domain.recipe_plan import MAX_STEP_SECONDS, Addition, Ingredient, PlanIssue, Step
+from brewery_domain.recipe_publication import check_saved_publication
 from brewery_domain.recipes import (DraftConflict, DraftNotFound, InvalidDraft, RecipeDetailsService,
                                     RecipeDraftService, RecipeOverview, RecipeStorageUnavailable)
 
@@ -212,6 +213,13 @@ class FieldIssueV1(StrictModel):
     message: str
 
 
+class PublicationCheckV1(StrictModel):
+    version_id: str
+    edit_revision: Annotated[int, Field(ge=1, le=9007199254740991)]
+    checks_pass: bool
+    issues: list[FieldIssueV1]
+
+
 class ErrorDetailV1(StrictModel):
     code: Literal['validation_error', 'conflict', 'not_found', 'unavailable', 'forbidden',
                   'unsupported_media_type', 'request_too_large', 'invalid_request']
@@ -392,6 +400,13 @@ def install_recipe_routes(application):
     @router.get('/{version_id}', response_model=RecipeOverviewV1)
     def load_draft(version_id: Annotated[str, Path(min_length=1, max_length=128)], request: Request):
         return result(service(request).load(version_id))
+
+    @router.get('/{version_id}/publication-check', response_model=PublicationCheckV1)
+    def check_publication(version_id: Annotated[str, Path(min_length=1, max_length=128)], request: Request,
+                          expected_revision: Annotated[int, Query(ge=1, le=9007199254740991)]):
+        issues = check_saved_publication(PostgresRecipeDraftStore(request.app.state.database), version_id, expected_revision)
+        return PublicationCheckV1(version_id=version_id, edit_revision=expected_revision, checks_pass=not issues,
+                                  issues=[FieldIssueV1(**asdict(issue)) for issue in issues])
 
     @router.patch('/{version_id}/overview', response_model=RecipeOverviewV1)
     def update_overview(version_id: Annotated[str, Path(min_length=1, max_length=128)], payload: UpdateOverviewV1, request: Request):

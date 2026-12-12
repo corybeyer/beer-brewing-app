@@ -2,11 +2,15 @@
 
 As of December 11, 2026 (America/Chicago). This is a development snapshot.
 
-## Current work: M2 draft step timing
+## Current work: M2 recipe publication check
 
-The step editor previews optional duration and elapsed offset from an anchor's start. A shortened anchor that invalidates an offset requires correction before saving. Migration `0006_step_timing` preserves existing untimed drafts and proposal snapshots. The new schema requires a reviewed operations update before merge. See [draft timing](../requirements/recipe-plan-validation.md#draft-step-timing) and the [rollout procedure](../../infrastructure/deployment/production/ROLLOUT.md#upgrading-installed-operations-before-the-step-timing-release).
+The Recipes editor checks a saved draft revision and shows field-specific completeness issues. If the draft has changed elsewhere, the brewer can reload it from the check panel and run the check again. The read-only check uses the existing draft store and requires no schema change. See [proposed ADR-0016](../architecture/decisions/0016-recipe-publication-check.md). Publication, immutable revisions, and batch snapshots remain open.
 
-The first [PR #26 CI run](https://github.com/corybeyer/beer-brewing-app/actions/runs/48919199663) exposed a historical rollout fixture that queried timing columns before the migration. Both pre-timing draft fixtures now use the step table from their actual schema. A disposable PostgreSQL 17 run executed the fixtures as the restricted application role at revisions `0002` through `0004` and verified their records after upgrading to `0006`. The Docker rollout still requires CI verification.
+## M2 draft step timing
+
+The step editor previews optional duration and elapsed offset from an anchor's start. A shortened anchor that invalidates an offset requires correction before saving. Migration `0006_step_timing` preserves existing untimed drafts and proposal snapshots. [PR #26](https://github.com/corybeyer/beer-brewing-app/pull/26) merged at `ddd5701` after the brewer verified that the installed Pi operations matched the reviewed commit. See [draft timing](../requirements/recipe-plan-validation.md#draft-step-timing) and the [rollout procedure](../../infrastructure/deployment/production/ROLLOUT.md#upgrading-installed-operations-before-the-step-timing-release).
+
+The first [PR #26 CI run](https://github.com/corybeyer/beer-brewing-app/actions/runs/48919199663) exposed a historical rollout fixture that queried timing columns before the migration. Both pre-timing draft fixtures now use the step table from their actual schema. A disposable PostgreSQL 17 run executed the fixtures as the restricted application role at revisions `0002` through `0004` and verified their records after upgrading to `0006`. All eight jobs passed in the [final PR CI run](https://github.com/corybeyer/beer-brewing-app/actions/runs/48920206481), including the container rollout and verified restore.
 
 ## M2 recipe name search
 
