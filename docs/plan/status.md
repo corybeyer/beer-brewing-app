@@ -1,6 +1,6 @@
 # Current development status
 
-As of November 27, 2026 (America/Chicago). This is a development snapshot, not a live production health report.
+As of December 11, 2026 (America/Chicago). This is a development snapshot.
 
 ## Current work: M2 draft step timing
 
@@ -8,7 +8,7 @@ The step editor previews optional duration and elapsed offset from an anchor's s
 
 ## M2 recipe name search
 
-The Recipes library searches the complete draft collection by literal, case-insensitive name substring. Search resets pagination and leaves the open editor intact. The step portion editor merged in PR #24 at `8ebc77a`.
+The Recipes library searches the complete draft collection by literal, case-insensitive name substring. Search resets pagination and leaves the open editor intact. [PR #25](https://github.com/corybeyer/beer-brewing-app/pull/25) merged at `2d838f4` after passing PR CI.
 
 ## M2 ingredient portions on recipe steps
 
