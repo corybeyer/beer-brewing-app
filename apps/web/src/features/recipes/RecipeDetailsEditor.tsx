@@ -6,7 +6,7 @@ import './RecipeDetailsEditor.css';
 
 type TargetDraft = RecipeVolumeTarget & { key: string };
 type DetailsInput = { source: string | null; tags: string[]; volume_targets: RecipeVolumeTarget[] };
-type Props = { versionId: string; editRevision: number; disabled: boolean; onDirtyChange: (dirty: boolean) => void;
+type Props = { versionId: string; editRevision: number; disabled: boolean; readOnly: boolean; onDirtyChange: (dirty: boolean) => void;
   onBusyChange: (busy: boolean) => void; onSaved: (details: RecipeDetails) => void };
 
 const purposes: { value: RecipeVolumeTarget['purpose']; label: string }[] = [
@@ -29,7 +29,7 @@ const toInput = (source: string, tags: string[], targets: TargetDraft[]): Detail
   volume_targets: targets.map(({ purpose, amount, unit }) => ({ purpose, amount: amount.trim(), unit })),
 });
 
-export function RecipeDetailsEditor({ versionId, editRevision, disabled, onDirtyChange, onBusyChange, onSaved }: Props) {
+export function RecipeDetailsEditor({ versionId, editRevision, disabled, readOnly, onDirtyChange, onBusyChange, onSaved }: Props) {
   const [saved, setSaved] = useState<RecipeDetails | null>(null);
   const [source, setSource] = useState('');
   const [tags, setTags] = useState<{ key: string; value: string }[]>([]);
@@ -80,7 +80,7 @@ export function RecipeDetailsEditor({ versionId, editRevision, disabled, onDirty
   function availablePurposes(target: TargetDraft) {
     return purposes.filter((purpose) => purpose.value === target.purpose || !targets.some((row) => row.key !== target.key && row.purpose === purpose.value));
   }
-  const locked = disabled || busy;
+  const locked = disabled || busy || readOnly;
   const availablePurpose = purposes.find((purpose) => !targets.some((target) => target.purpose === purpose.value));
 
   return <Card className="content-card" aria-label="Recipe details" aria-busy={busy}>
@@ -90,7 +90,7 @@ export function RecipeDetailsEditor({ versionId, editRevision, disabled, onDirty
     {notice && <p role="status">{notice}</p>}
     {error && <div role="alert"><p>{error.message}</p>
       {error.issues.map((item, index) => <p key={`${item.path}-${index}`}>{item.path}: {item.message}</p>)}
-      {!saved && <Button variant="secondary" disabled={locked} onClick={load}>Retry loading recipe details</Button>}
+      {!saved && <Button variant="secondary" disabled={disabled || busy} onClick={load}>Retry loading recipe details</Button>}
       {conflict && <Button variant="secondary" disabled={locked} onClick={() => void run((signal) => loadRecipeDetails(versionId, signal), setLatest)}>Review saved details</Button>}
     </div>}
     {latest && <Card className="content-card" aria-label="Latest saved recipe details">

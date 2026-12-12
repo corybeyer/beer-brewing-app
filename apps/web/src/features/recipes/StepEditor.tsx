@@ -3,7 +3,7 @@ import { Button, Card, SelectField, TextAreaField, TextField } from '@brewery/ui
 import { loadSteps, maxStepAdditions, maxStepSeconds, newCreationId, RecipeRequestError, saveSteps,
   type RecipeIngredient, type RecipeStep, type StepAddition, type StepList, type StepTiming } from '@brewery/communications/recipes';
 
-type Props = { versionId: string; editRevision: number; disabled: boolean; onDirtyChange: (dirty: boolean) => void;
+type Props = { versionId: string; editRevision: number; disabled: boolean; readOnly: boolean; onDirtyChange: (dirty: boolean) => void;
   onBusyChange: (busy: boolean) => void; onSaved: (steps: StepList) => void };
 const problem = (error: unknown) => error instanceof RecipeRequestError ? error : new RecipeRequestError('unavailable', 'Recipe steps could not be loaded or saved. Please retry.');
 type PortionRow = { key: string; value: StepAddition };
@@ -26,7 +26,7 @@ function ingredientLabel(item: RecipeIngredient, index: number) {
   return `${index + 1}. ${item.name || 'Unnamed ingredient'} · ${total}`;
 }
 
-export function StepEditor({ versionId, editRevision, disabled, onDirtyChange, onBusyChange, onSaved }: Props) {
+export function StepEditor({ versionId, editRevision, disabled, readOnly, onDirtyChange, onBusyChange, onSaved }: Props) {
   const [saved, setSaved] = useState<StepList | null>(null);
   const [rows, setRows] = useState<RecipeStep[]>([]);
   const [portions, setPortions] = useState<PortionRow[]>([]);
@@ -82,7 +82,7 @@ export function StepEditor({ versionId, editRevision, disabled, onDirtyChange, o
   function updatePortion(key: string, change: Partial<StepAddition>) {
     setPortions((current) => current.map((row) => row.key === key ? { ...row, value: { ...row.value, ...change } } : row));
   }
-  const locked = disabled || busy;
+  const locked = disabled || busy || readOnly;
   const formLocked = locked || outdated;
   const ingredients = saved?.ingredients ?? [];
   return <Card className="content-card" aria-label="Recipe steps" aria-busy={busy}>
@@ -91,7 +91,7 @@ export function StepEditor({ versionId, editRevision, disabled, onDirtyChange, o
     {notice && <p role="status">{notice}</p>}
     {error && <div role="alert"><p>{error.message}</p>
       {error.issues.map((issue, index) => <p key={index}>{issue.path}: {issue.message}</p>)}
-      {(!saved || outdated) && <Button variant="secondary" disabled={locked} onClick={() => load(editRevision)}>Retry loading steps</Button>}
+      {(!saved || outdated) && <Button variant="secondary" disabled={disabled || busy} onClick={() => load(editRevision)}>Retry loading steps</Button>}
       {conflict && <Button variant="secondary" disabled={locked} onClick={() => void run((signal) => loadSteps(versionId, signal), setLatest)}>Review saved steps</Button>}
     </div>}
     {latest && <Card className="content-card" aria-label="Latest saved steps"><h3>Latest saved steps</h3>

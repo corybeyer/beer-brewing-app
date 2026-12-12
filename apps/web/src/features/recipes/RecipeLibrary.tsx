@@ -215,7 +215,7 @@ export function RecipeLibrary({ active = true }: { active?: boolean }) {
             {planDirty && <p>Save or discard your ingredient, step, or recipe detail changes before saving the overview.</p>}
           </form>
         </Card> : <Card className="content-card"><h2>Start with the idea.</h2><p className="muted">Create a recipe or open a saved draft to give it a name and description.</p></Card>}
-        {selected && <IngredientEditor key={`${selected.version_id}-${ingredientEpoch}-ingredients`} versionId={selected.version_id} editRevision={selected.edit_revision} disabled={published || busy !== null || stepsDirty || detailsDirty || detailsBusy}
+        {selected && <IngredientEditor key={`${selected.version_id}-${ingredientEpoch}-ingredients`} versionId={selected.version_id} editRevision={selected.edit_revision} readOnly={published} disabled={busy !== null || stepsDirty || detailsDirty || detailsBusy}
           onDirtyChange={setIngredientsDirty} onBusyChange={setIngredientsBusy} onSaved={(value) => {
             setSelected((current) => current && current.version_id === value.version_id && current.edit_revision === value.edit_revision - 1
               ? { ...current, edit_revision: value.edit_revision } : current);
@@ -229,12 +229,12 @@ export function RecipeLibrary({ active = true }: { active?: boolean }) {
           })} />}
         <p id="recipe-availability" className="muted small">Name, description, ingredients, ordered steps, source, tags, volume targets, and reviewed one-grain conversions are available. BJCP style search, gravity targets, and imports remain planned.</p>
         {selected && <RecipeDetailsEditor key={`${selected.version_id}-${ingredientEpoch}-details`} versionId={selected.version_id}
-          editRevision={selected.edit_revision} disabled={published || busy !== null || ingredientsBusy || ingredientsDirty || stepsBusy || stepsDirty || conversionBusy || conflict || latest !== null}
+          editRevision={selected.edit_revision} readOnly={published} disabled={busy !== null || ingredientsBusy || ingredientsDirty || stepsBusy || stepsDirty || conversionBusy || conflict || latest !== null}
           onDirtyChange={setDetailsDirty} onBusyChange={setDetailsBusy} onSaved={(value) => {
             setSelected((current) => current && current.version_id === value.version_id && current.edit_revision === value.edit_revision - 1
               ? { ...current, edit_revision: value.edit_revision } : current);
           }} />}
-        {selected && <StepEditor key={`${selected.version_id}-${ingredientEpoch}-steps`} versionId={selected.version_id} editRevision={selected.edit_revision} disabled={published || busy !== null || ingredientsBusy || ingredientsDirty || detailsBusy || detailsDirty || conversionBusy || conflict || latest !== null}
+        {selected && <StepEditor key={`${selected.version_id}-${ingredientEpoch}-steps`} versionId={selected.version_id} editRevision={selected.edit_revision} readOnly={published} disabled={busy !== null || ingredientsBusy || ingredientsDirty || detailsBusy || detailsDirty || conversionBusy || conflict || latest !== null}
           onDirtyChange={setStepsDirty} onBusyChange={setStepsBusy} onSaved={(value) => {
             setSelected((current) => current && current.version_id === value.version_id && current.edit_revision === value.edit_revision - 1
               ? { ...current, edit_revision: value.edit_revision } : current);

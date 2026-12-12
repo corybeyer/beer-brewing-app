@@ -322,6 +322,40 @@ test('publish a checked draft only after confirmation and reopen it read-only', 
   await expect(page.getByRole('button', { name: 'Save overview', exact: true })).toHaveCount(0);
 });
 
+test('published recipe panels can retry loading and stay read-only', async ({ page }) => {
+  const api = await server(page);
+  const id = 'published-pale';
+  api.drafts.set(id, { recipe_id: 'pale', version_id: id, version_number: 1,
+    name: 'Published pale', description: null, edit_revision: 4, status: 'published' });
+  api.ingredients.set(id, [{ id: 'malt', name: 'Pale malt', category: 'grain', quantity: '4', unit: 'kg' }]);
+  api.steps.set(id, [{ id: 'mash', title: 'Mash', instructions: 'Mix the grain with hot water.',
+    dependencies: [], anchor_step_id: null, timing: null }]);
+  const sections = [['ingredients', 'Retry loading ingredients'], ['steps', 'Retry loading steps'],
+    ['details', 'Retry loading recipe details']];
+  const unavailable = new Set(sections.map(([section]) => section));
+  for (const [section] of sections) {
+    await page.route(`**/api/v1/recipe-drafts/${id}/${section}`, (route) => unavailable.has(section)
+      ? route.fulfill({ status: 503, json: failure('unavailable', 'Try again.') }) : route.fallback());
+  }
+
+  await page.goto('/recipes');
+  await page.getByRole('button', { name: 'Open Published pale', exact: true }).click();
+  for (const [section, name] of sections) {
+    const retry = page.getByRole('button', { name, exact: true });
+    await expect(retry).toBeEnabled();
+    unavailable.delete(section);
+    await retry.click();
+    await expect(retry).toHaveCount(0);
+  }
+  const ingredient = page.getByRole('textbox', { name: 'Ingredient 1 name', exact: true });
+  await expect(ingredient).toHaveValue('Pale malt');
+  await expect(ingredient).toBeDisabled();
+  const step = page.getByRole('textbox', { name: 'Step 1 title', exact: true });
+  await expect(step).toHaveValue('Mash');
+  await expect(step).toBeDisabled();
+  await expect(page.getByRole('textbox', { name: 'Source', exact: true })).toBeDisabled();
+});
+
 test('recipe name search finds a draft beyond the first page and restores the library when cleared', async ({ page }) => {
   const api = await server(page);
   for (let index = 0; index < 51; index += 1) {

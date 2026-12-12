@@ -10,7 +10,9 @@ Local verification passed all 298 Python tests against disposable PostgreSQL 17 
 
 ## M2 recipe publication check
 
-[PR #27](https://github.com/corybeyer/beer-brewing-app/pull/27) merged at `afebfa5` after passing all eight PR CI jobs. It checks a saved draft revision, shows missing fields, and lets the brewer reload if the draft changed elsewhere. All eight jobs passed in [main CI](https://github.com/corybeyer/beer-brewing-app/actions/runs/48923062086). [Pi release run](https://github.com/corybeyer/beer-brewing-app/actions/runs/48923693125)
+[PR #27](https://github.com/corybeyer/beer-brewing-app/pull/27) merged at `afebfa5` after passing all eight PR CI jobs. It checks a saved draft revision, shows missing fields, and lets the brewer reload if the draft changed elsewhere. All eight jobs passed in [main CI](https://github.com/corybeyer/beer-brewing-app/actions/runs/48923062086).
+
+The Pi deployed `afebfa5` after taking a verified private backup. Live checks confirmed the publication-check OpenAPI route, service health and readiness, HTTP 200 from the frontend, and an active backup timer. [Pi release run](https://github.com/corybeyer/beer-brewing-app/actions/runs/48923693125)
 
 ## M2 draft step timing
 
