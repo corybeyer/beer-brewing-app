@@ -4,17 +4,21 @@ As of December 11, 2026 (America/Chicago). This is a development snapshot.
 
 ## Current work: M2 recipe publication
 
-The Recipes editor adds an explicit publish action. Publication locks and revalidates the saved draft revision, then freezes the version and its plan data. Migration `0007_recipe_publication` requires a reviewed Pi operations update before merge. Creating a numbered draft from a published version and verifying batch snapshots remain open. See [proposed ADR-0016](../architecture/decisions/0016-recipe-publication-check.md).
+[PR #28](https://github.com/corybeyer/beer-brewing-app/pull/28) adds explicit publication. The transaction locks and revalidates the saved draft revision, then freezes the version and its plan data. Published versions stay searchable and can be reopened read-only. Migration `0007_recipe_publication` requires passing CI, review, and verification of the Pi operations update before merge. See [proposed ADR-0016](../architecture/decisions/0016-recipe-publication-check.md).
+
+Local verification passed all 298 Python tests against disposable PostgreSQL 17 over TCP/SCRAM and all 105 browser checks, plus the frontend production build. A populated draft retained its timing, details, and edit revision through the upgrade. Concurrent publication retries returned the same version, and a separate backup check verified a scratch restore containing a published recipe. Creating a numbered draft from a published version and verifying batch snapshots remain open.
 
 ## M2 recipe publication check
 
-[PR #27](https://github.com/corybeyer/beer-brewing-app/pull/27) merged at `afebfa5` after passing all eight PR CI jobs. It checks a saved draft revision, shows missing fields, and lets the brewer reload if the draft changed elsewhere.
+[PR #27](https://github.com/corybeyer/beer-brewing-app/pull/27) merged at `afebfa5` after passing all eight PR CI jobs. It checks a saved draft revision, shows missing fields, and lets the brewer reload if the draft changed elsewhere. All eight jobs passed in [main CI](https://github.com/corybeyer/beer-brewing-app/actions/runs/48923062086). [Pi release run](https://github.com/corybeyer/beer-brewing-app/actions/runs/48923693125)
 
 ## M2 draft step timing
 
 The step editor previews optional duration and elapsed offset from an anchor's start. A shortened anchor that invalidates an offset requires correction before saving. Migration `0006_step_timing` preserves existing untimed drafts and proposal snapshots. [PR #26](https://github.com/corybeyer/beer-brewing-app/pull/26) merged at `ddd5701` after the brewer verified that the installed Pi operations matched the reviewed commit. See [draft timing](../requirements/recipe-plan-validation.md#draft-step-timing) and the [rollout procedure](../../infrastructure/deployment/production/ROLLOUT.md#upgrading-installed-operations-before-the-step-timing-release).
 
 The first [PR #26 CI run](https://github.com/corybeyer/beer-brewing-app/actions/runs/48919199663) exposed a historical rollout fixture that queried timing columns before the migration. Both pre-timing draft fixtures now use the step table from their actual schema. A disposable PostgreSQL 17 run executed the fixtures as the restricted application role at revisions `0002` through `0004` and verified their records after upgrading to `0006`. All eight jobs passed in the [final PR CI run](https://github.com/corybeyer/beer-brewing-app/actions/runs/48920206481), including the container rollout and verified restore.
+
+The Pi deployed `ddd5701` after taking a verified private backup. Live checks confirmed `/health`, `/api/v1/readiness`, HTTP 200 from the frontend, the step-timing OpenAPI contract, and an active backup timer. [Deployment run](https://github.com/corybeyer/beer-brewing-app/actions/runs/48922071434)
 
 ## M2 recipe name search
 
@@ -40,13 +44,13 @@ The November 14 local pre-PR checks passed with 8 validator fixtures, 193 Python
 
 | Area | Observed state |
 | --- | --- |
-| Runtime | UI/API serves built assets, liveness/readiness, OpenAPI, and draft endpoints. Step editing merged in PR #22. PR #23 merged recipe details under schema `0005_recipe_details`. Root `app.py` remains the retained rollback service |
+| Runtime | UI/API serves built assets, liveness/readiness, OpenAPI, and draft endpoints. PR #26 deployed draft step timing on the Pi. Root `app.py` remains the retained rollback service |
 | Tests | Categorized unit/integration/contract/browser tests; repository validator regression fixtures cover placement, dependencies, visuals, metadata, secret exclusions, and source-bound pre-PR reports |
 | Backend organization | FastAPI composition in `apps/api` (`brewery_api`); separate `brewery_database` and `brewery_config` packages. Recipe graph/link/portion rules, draft coordination, exact extract conversion, and the new catalogue port remain in the pure domain; transport/persistence stay in adapters |
 | Frontend | React/TypeScript/Vite in `apps/web`: Home/Recipes/Settings, manual overview/ingredient/step editing, local source/tag/volume-target editor, and service readiness. Shared controls/examples in `packages/ui`, visual foundations in `packages/design-system`; catalogue matching and authoring remain unavailable |
-| Persistence | PostgreSQL 17 adapter/migrations in `packages/database`; role provisioning in `infrastructure/deployment/database`; credentials/configuration in `packages/config`. Root development `compose.yaml` separates administrator/migrator/runtime roles and file mounts. PR #18 deployed `0004_conversion_proposals`. The current migration head on main is `0005_recipe_details` |
+| Persistence | PostgreSQL 17 adapter/migrations in `packages/database`; role provisioning in `infrastructure/deployment/database`; credentials/configuration in `packages/config`. Root development `compose.yaml` separates administrator/migrator/runtime roles and file mounts. The migration head on main is `0006_step_timing`. PR #28 proposes `0007_recipe_publication` |
 | Contracts | Versioned contracts and typed readiness client in `packages/communications`; React state stays in the web app. Backend generates v1 OpenAPI. No sensor adapters are implemented |
-| Delivery | Production Dockerfile and publication/deployment workflow retained. Main CI #54 passed the PostgreSQL, ARM64, and rollout/verified restore jobs for PR #23 |
+| Delivery | Production Dockerfile and publication/deployment workflow retained. PR #26 deployed with a verified backup. PR #27 passed main CI, including independent PostgreSQL, ARM64, and rollout/verified restore jobs |
 | Knowledge base | M0 documentation assembled, including source archive and screen annotations; four supplied wireframe image files are now available in `docs/images/` |
 | Development images | `docs/images/README.md` links the four supplied wireframes to UI-01–UI-04 and documents naming, source guidance, and the cooler/no-recirculation correction; UI-05 and UI-06 images remain absent |
 
