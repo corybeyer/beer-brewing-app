@@ -5,7 +5,7 @@ import unittest
 
 from brewery_api.recipe_http import (
     ApplyConversionV1, ConversionRequestV1, ConversionResponseV1, CreateDraftV1, DraftPageV1,
-    GrainProfileV1, IngredientsV1, PublicationCheckV1, RecipeDetailsV1, RecipeErrorV1, RecipeOverviewV1, StepsV1,
+    GrainProfileV1, IngredientsV1, PublicationCheckV1, PublishRecipeV1, RecipeDetailsV1, RecipeErrorV1, RecipeOverviewV1, StepsV1,
     UpdateIngredientsV1, UpdateOverviewV1, UpdateRecipeDetailsV1, UpdateStepsV1,
 )
 
@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 class RecipeContractTests(unittest.TestCase):
     def test_versioned_schemas_match_transport_models(self):
         for name, model in [('create-draft', CreateDraftV1), ('update-overview', UpdateOverviewV1),
-                             ('publication-check', PublicationCheckV1), ('ingredients', IngredientsV1), ('update-ingredients', UpdateIngredientsV1),
+                             ('publication-check', PublicationCheckV1), ('publish-recipe', PublishRecipeV1), ('ingredients', IngredientsV1), ('update-ingredients', UpdateIngredientsV1),
                              ('steps', StepsV1), ('update-steps', UpdateStepsV1),
                              ('recipe-details', RecipeDetailsV1), ('update-recipe-details', UpdateRecipeDetailsV1),
                              ('overview', RecipeOverviewV1), ('draft-page', DraftPageV1), ('error', RecipeErrorV1),

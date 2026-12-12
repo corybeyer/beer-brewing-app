@@ -2,7 +2,7 @@
 from collections import Counter
 from dataclasses import dataclass, replace
 from decimal import Decimal
-from typing import Protocol
+from typing import Literal, Protocol
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from .recipe_plan import Addition, Ingredient, PlanIssue, RecipePlan, Step, validate_plan
@@ -32,6 +32,7 @@ class RecipeOverview:
     name: str | None
     description: str | None
     edit_revision: int
+    status: Literal['draft', 'published'] = 'draft'
 
 
 def overview(stored: StoredDraft) -> RecipeOverview:
@@ -76,7 +77,12 @@ class RecipeDraftStore(Protocol):
 
     def save(self, draft: RecipeDraft, expected_revision: int) -> StoredDraft: ...
 
-    def list_drafts(self, limit: int, offset: int, name_query: str = '') -> tuple[RecipeOverview, ...]: ...
+    def load_overview(self, version_id: str) -> RecipeOverview | None: ...
+
+    def publish(self, version_id: str, expected_revision: int) -> RecipeOverview: ...
+
+    def list_drafts(self, limit: int, offset: int, name_query: str = '',
+                    include_published: bool = False) -> tuple[RecipeOverview, ...]: ...
 
 
 class RecipeDetailsStore(Protocol):
@@ -96,16 +102,19 @@ class RecipeDraftService:
         try:
             return overview(self.store.create(draft)), True
         except DraftConflict:
-            existing = self.store.load(version_id)
-            if existing is None or existing.draft.recipe_id != str(creation_id) or existing.draft.version_number != 1:
+            existing = self.store.load_overview(version_id)
+            if existing is None or existing.recipe_id != str(creation_id) or existing.version_number != 1:
                 raise
-            return overview(existing), False
+            return existing, False
 
     def load(self, version_id: str) -> RecipeOverview:
-        stored = self.store.load(version_id)
-        if stored is None:
-            raise DraftNotFound('The recipe draft does not exist.')
-        return overview(stored)
+        value = self.store.load_overview(version_id)
+        if value is None:
+            raise DraftNotFound('The recipe version does not exist.')
+        return value
+
+    def publish(self, version_id: str, expected_revision: int) -> RecipeOverview:
+        return self.store.publish(version_id, expected_revision)
 
     def update_overview(self, version_id: str, expected_revision: int,
                         name: str | None, description: str | None) -> RecipeOverview:

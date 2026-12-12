@@ -2,9 +2,13 @@
 
 As of December 11, 2026 (America/Chicago). This is a development snapshot.
 
-## Current work: M2 recipe publication check
+## Current work: M2 recipe publication
 
-The Recipes editor checks a saved draft revision and shows field-specific completeness issues. If the draft has changed elsewhere, the brewer can reload it from the check panel and run the check again. The read-only check uses the existing draft store and requires no schema change. See [proposed ADR-0016](../architecture/decisions/0016-recipe-publication-check.md). Publication, immutable revisions, and batch snapshots remain open.
+The Recipes editor adds an explicit publish action. Publication locks and revalidates the saved draft revision, then freezes the version and its plan data. Migration `0007_recipe_publication` requires a reviewed Pi operations update before merge. Creating a numbered draft from a published version and verifying batch snapshots remain open. See [proposed ADR-0016](../architecture/decisions/0016-recipe-publication-check.md).
+
+## M2 recipe publication check
+
+[PR #27](https://github.com/corybeyer/beer-brewing-app/pull/27) merged at `afebfa5` after passing all eight PR CI jobs. It checks a saved draft revision, shows missing fields, and lets the brewer reload if the draft changed elsewhere.
 
 ## M2 draft step timing
 

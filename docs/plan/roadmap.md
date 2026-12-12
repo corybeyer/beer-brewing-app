@@ -24,7 +24,14 @@ PR #10 first adopted the recipe draft schema on the Pi. Liveness, schema readine
 
 M2 has [recipe-plan validation](../requirements/recipe-plan-validation.md) and local [draft persistence](../architecture/recipe-draft-storage.md), with version-local links, exact quantities, and transactional edits under a shared revision (UI-02/UI-04/UI-05, AC-01/AC-02). PRs #11–#15 added overview and ingredient editing and corrected creation retry and request limits. PRs #14/#16–#19 delivered conversion calculations, catalogue, proposal retention, and matching. PR #21 added the C4 one-grain conversion picker and atomic Apply. PR #22 added ordered step editing. PR #23 merged optional source, tags, and volume targets with migration `0005_recipe_details`. See [current status](status.md) for verification and release evidence.
 
-PR #24 added [ingredient portions on steps](../requirements/recipe-plan-validation.md#ingredient-portions-on-steps). PR #25 added recipe name search, and PR #26 merged [draft step timing](../requirements/recipe-plan-validation.md#draft-step-timing). The current slice adds a [publication check](../requirements/recipe-plan-validation.md#publication-check) for the saved draft revision. Gravity targets, BJCP classification and style filtering, publication and version rules, and full AC-01–AC-03 acceptance remain open.
+PR #24 added [ingredient portions on steps](../requirements/recipe-plan-validation.md#ingredient-portions-on-steps), PR #25 added recipe name search, and PR #26 merged [draft step timing](../requirements/recipe-plan-validation.md#draft-step-timing). PR #27 merged the [publication check](../requirements/recipe-plan-validation.md#publication-check). The current slice adds explicit publication and read-only versions in migration `0007_recipe_publication`, with its own reviewed Pi operations update and rollout.
+
+### Remaining M2 work
+
+- Create a numbered draft from a published version, retain its provenance, and verify that older published versions and their data remain intact (UI-02/UI-05, AC-03).
+- Define the remaining ingredient specifications, step action types, vessel roles, targets, and confirmation rules (UI-02/UI-04).
+- Define gravity target purposes and units, BJCP edition and style selection, custom classification, and style filtering (UI-04/UI-05, D-03).
+- Complete end-to-end acceptance for AC-01 through AC-03. AC-03's batch-history evidence depends on the M3 batch snapshot flow.
 
 Use the archived prototype to study behavior and acceptance examples. Port one capability at a time into the chosen boundaries rather than replacing root `app.py` or copying the single-file UI wholesale.
 

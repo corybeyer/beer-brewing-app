@@ -5,7 +5,7 @@ from sqlalchemy.engine import Engine, URL
 from sqlalchemy.exc import SQLAlchemyError
 
 
-SCHEMA_REVISION = "0006_step_timing"
+SCHEMA_REVISION = "0007_recipe_publication"
 
 
 def create_database_engine(url: URL) -> Engine:

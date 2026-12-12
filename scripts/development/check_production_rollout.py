@@ -76,7 +76,7 @@ def main():
                    check=True, capture_output=True)
     project = 'brewery-rollout-' + uuid.uuid4().hex[:12]
     tags = {name: project + ':' + name for name in
-            ('app', 'operator', 'smoke', 'broken', 'details-app', 'details-operator', 'broken-details',
+            ('app', 'operator', 'smoke', 'broken', 'timing-app', 'timing-operator', 'broken-timing', 'details-app', 'details-operator', 'broken-details',
              'proposal-app', 'proposal-operator', 'broken-proposal', 'recipe-app', 'recipe-operator',
              'broken-recipe', 'baseline-app', 'baseline-operator', 'catalogue-app', 'catalogue-operator', 'broken-catalogue')}
     with tempfile.TemporaryDirectory(prefix='brewery-rollout-') as directory:
@@ -100,13 +100,24 @@ def main():
                 f'FROM {tags["app"]}\nENV WEB_ASSETS_DIRECTORY=/nonexistent\n').encode())
             # Fixtures reproduce reviewed earlier readiness/migration contracts.
             # They are synthetic fixtures, not previously published images.
-            deployment.command('build', '-t', tags['details-app'], '-', input=(
+            deployment.command('build', '-t', tags['timing-app'], '-', input=(
                 f'FROM {tags["app"]}\nUSER root\n'
+                'RUN python -c "from pathlib import Path; import brewery_database.connection as c; '
+                'p=Path(c.__file__); p.write_text(p.read_text().replace(\'0007_recipe_publication\', \'0006_step_timing\'))"\n'
+                'USER brewery\n').encode())
+            deployment.command('build', '-t', tags['timing-operator'], '-', input=(
+                f'FROM {tags["operator"]}\nUSER root\n'
+                'RUN rm /srv/brewery/packages/database/migrations/versions/0007_recipe_publication.py\n'
+                'USER brewery\n').encode())
+            deployment.command('build', '-t', tags['broken-timing'], '-', input=(
+                f'FROM {tags["timing-app"]}\nENV WEB_ASSETS_DIRECTORY=/nonexistent\n').encode())
+            deployment.command('build', '-t', tags['details-app'], '-', input=(
+                f'FROM {tags["timing-app"]}\nUSER root\n'
                 'RUN python -c "from pathlib import Path; import brewery_database.connection as c; '
                 'p=Path(c.__file__); p.write_text(p.read_text().replace(\'0006_step_timing\', \'0005_recipe_details\'))"\n'
                 'USER brewery\n').encode())
             deployment.command('build', '-t', tags['details-operator'], '-', input=(
-                f'FROM {tags["operator"]}\nUSER root\n'
+                f'FROM {tags["timing-operator"]}\nUSER root\n'
                 'RUN rm /srv/brewery/packages/database/migrations/versions/0006_step_timing.py\n'
                 'USER brewery\n').encode())
             deployment.command('build', '-t', tags['broken-details'], '-', input=(
@@ -292,7 +303,7 @@ def main():
             deployment.deploy_images(tags['details-app'], tags['details-operator'])
             print('RUN: fail timing candidate after migration, retain smoke, then adopt timing API', flush=True)
             try:
-                deployment.deploy_images(tags['broken'], tags['operator'])
+                deployment.deploy_images(tags['broken-timing'], tags['timing-operator'])
             except subprocess.CalledProcessError:
                 pass
             else:
@@ -307,9 +318,39 @@ def main():
                 assert response.code == 404
             else:
                 raise RuntimeError('Incompatible details API was not replaced by retained smoke')
-            deployment.deploy_images(tags['app'], tags['operator'])
+            deployment.deploy_images(tags['timing-app'], tags['timing-operator'])
             deployment.sql("UPDATE recipe_step SET duration_seconds = 3600 WHERE version_id = 'proposal-version'")
+            print('RUN: fail publication cutover after migration, then deploy and freeze a recipe', flush=True)
+            try:
+                deployment.deploy_images(tags['broken'], tags['operator'])
+            except subprocess.CalledProcessError:
+                pass
+            else:
+                raise RuntimeError('Broken publication candidate unexpectedly deployed')
+            assert deployment.revision() == '0007_recipe_publication'
+            assert not (root / 'state.json').exists()
+            with urlopen('http://127.0.0.1:' + port + '/health', timeout=5) as response:
+                assert response.status == 200
+            deployment.deploy_images(tags['app'], tags['operator'])
+            deployment.compose('exec', '-T', 'brewery', 'python', '-c',
+                'from decimal import Decimal; from brewery_config import database_url; '
+                'from brewery_database.connection import create_database_engine; '
+                'from brewery_database.recipes import PostgresRecipeDraftStore; '
+                'from brewery_domain.recipe_plan import Ingredient, RecipePlan, Step; '
+                'from brewery_domain.recipes import RecipeDraft; '
+                'engine=create_database_engine(database_url()); store=PostgresRecipeDraftStore(engine); '
+                'version="publication-version"; '
+                'draft=RecipeDraft("publication-recipe", 1, RecipePlan(version, '
+                '(Ingredient("malt", version, Decimal("4"), "kg", "Malt", "grain"),), '
+                '(Step("mash", version, title="Mash", instructions="Mix the crushed grain with hot water."),)), "Test recipe"); '
+                'store.create(draft); assert store.publish(version, 1).status == "published"; engine.dispose()')
             backup = deployment.backup()
+            try:
+                deployment.deploy_images(tags['timing-app'], tags['timing-operator'])
+            except ValueError:
+                pass
+            else:
+                raise RuntimeError('Reverse publication transition unexpectedly accepted')
             assert json.loads((backup / 'metadata.json').read_text())['verified'] is True
             print('RUN: reject timing-to-details and timing-to-proposal downgrades', flush=True)
             try:
@@ -345,6 +386,7 @@ def main():
             else:
                 raise RuntimeError('Legacy application did not replace the UI')
             deployment.deploy_images(tags['app'], tags['operator'])
+            assert deployment.sql("SELECT status FROM recipe_version WHERE id = 'publication-version'") == 'published'
             assert deployment.sql("SELECT duration_seconds FROM recipe_step WHERE version_id = 'proposal-version'") == '3600'
             assert deployment.sql('SELECT note FROM rollout_fixture') == 'retained through rollout and restore'
             assert deployment.sql("SELECT name FROM recipe_version WHERE id = 'rollout-version'") == 'Retained draft'
@@ -361,7 +403,7 @@ def main():
                 'assert value.original.draft.plan.ingredients[0].quantity != value.proposed.plan.ingredients[0].quantity; '
                 'engine.dispose()')
             assert not deployment.sql("SELECT datname FROM pg_database WHERE datname LIKE 'brew_verify_%'", 'postgres')
-            print('PASS: baseline-through-step-timing migration, populated proposal and step snapshot restore, incompatible/compatible recovery, '
+            print('PASS: baseline-through-publication migration, populated recipe, proposal and step snapshot restore, incompatible/compatible recovery, '
                   'reverse-transition rejection, and retained-data re-adoption', flush=True)
         finally:
             try:

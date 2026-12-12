@@ -49,7 +49,10 @@
       "type": "integer"
     },
     "status": {
-      "const": "draft",
+      "enum": [
+        "draft",
+        "published"
+      ],
       "title": "Status",
       "type": "string"
     }

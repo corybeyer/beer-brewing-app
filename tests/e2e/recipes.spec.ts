@@ -22,6 +22,16 @@ async function server(page: Page, loseFirstCreate = false, markFirstStepLinked =
   await page.route('**/api/v1/readiness', (route) => route.fulfill({ json: { status: 'ready' } }));
   await page.route(endpoint, async (route) => {
     const request = route.request(); const url = new URL(request.url());
+    if (request.method() === 'POST' && url.pathname.endsWith('/publish')) {
+      const id = decodeURIComponent(url.pathname.split('/').at(-2)!);
+      const draft = drafts.get(id)!;
+      if (request.postDataJSON().expected_revision !== draft.edit_revision || draft.status !== 'draft') {
+        return route.fulfill({ status: 409, json: failure('conflict', 'This draft changed elsewhere.') });
+      }
+      const published: RecipeOverview = { ...draft, status: 'published', edit_revision: draft.edit_revision + 1 };
+      drafts.set(id, published);
+      return route.fulfill({ json: published });
+    }
     if (request.method() === 'POST') {
       const key = request.postDataJSON().creation_id as string; keys.push(key);
       const previous = [...drafts.values()].find((draft) => draft.recipe_id === key);
@@ -278,6 +288,40 @@ test('publication checks use the saved draft revision and leave its status alone
   expect(revisions).toEqual([1, 2, 2, 3]);
 });
 
+test('publish a checked draft only after confirmation and reopen it read-only', async ({ page }) => {
+  const api = await server(page);
+  await page.route('**/publication-check?*', (route) => {
+    const draft = [...api.drafts.values()][0];
+    return route.fulfill({ json: {
+      version_id: draft.version_id, edit_revision: draft.edit_revision, checks_pass: true, issues: [],
+    } });
+  });
+  await newDraft(page);
+  await page.getByRole('textbox', { name: 'Recipe name', exact: true }).fill('Garage pale ale');
+  await page.getByRole('button', { name: 'Save overview', exact: true }).click();
+  await page.getByRole('button', { name: 'Check draft for publication', exact: true }).click();
+  const publish = page.getByRole('button', { name: 'Publish version', exact: true });
+  await publish.click();
+  const cancel = page.getByRole('button', { name: 'Cancel', exact: true });
+  await expect(cancel).toBeFocused();
+  await cancel.click();
+  expect([...api.drafts.values()][0].status).toBe('draft');
+  await expect(publish).toBeFocused();
+  await publish.click();
+  await page.getByRole('button', { name: 'Confirm publication', exact: true }).click();
+  await expect(page.getByText('Recipe version published.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Recipe name', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Add ingredient', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Add step', exact: true })).toBeDisabled();
+  expect([...api.drafts.values()][0].status).toBe('published');
+  await page.reload();
+  await page.getByRole('button', { name: 'Open Garage pale ale', exact: true }).click();
+  await expect(page.getByText('This published version is read-only.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Recipe overview', exact: true })).toBeFocused();
+  await expect(page.getByRole('textbox', { name: 'Recipe name', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Save overview', exact: true })).toHaveCount(0);
+});
+
 test('recipe name search finds a draft beyond the first page and restores the library when cleared', async ({ page }) => {
   const api = await server(page);
   for (let index = 0; index < 51; index += 1) {
@@ -406,7 +450,7 @@ test('retrying a created draft resets pagination without skipping an existing dr
   await page.getByRole('button', { name: 'Load more drafts', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Load more drafts', exact: true })).not.toBeVisible();
   await expect(page.getByRole('button', { name: 'Open Existing draft 0', exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Saved recipe drafts', exact: true }).getByRole('heading', { level: 2 })).toHaveCount(52);
+  await expect(page.getByRole('region', { name: 'Saved recipes', exact: true }).getByRole('heading', { level: 2 })).toHaveCount(52);
   expect(api.keys[1]).toBe(api.keys[0]); expect(api.drafts.size).toBe(52);
 });
 
@@ -472,7 +516,7 @@ test('loading and invalid responses never present an empty database as fact', as
     return route.fallback();
   });
   await page.goto('/');
-  await expect(page.getByText('Loading recipe drafts…', { exact: true })).toBeVisible();
+  await expect(page.getByText('Loading recipes…', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'New recipe', exact: true })).toBeDisabled(); release();
   await expect(page.getByRole('alert')).toContainText('unreadable');
   await expect(page.getByText('Every good batch starts with a recipe.', { exact: true })).not.toBeVisible();
