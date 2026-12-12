@@ -76,11 +76,17 @@ After merge, normal main CI/publication deploys the matching details application
 
 Normal publication backs up before applying the timing migration. Verify `0006_step_timing` readiness, the frontend, retained draft and proposal data, and a fresh verified snapshot after rollout. If cutover fails after migration commits, the retained smoke app serves liveness. The operator rejects reverse transitions. The migration's development downgrade refuses to remove populated timing from either live steps or retained conversion proposals.
 
+## Upgrading installed operations before recipe publication
+
+Migration `0007_recipe_publication` allows publication and protects published recipe data from edits. Once CI and review pass, the Pi administrator installs operations from the exact reviewed publication commit using the guarded procedure above. The updater accepts the reviewed timing operations hash `0de343815a0e76343bc2c4c843499f0eb91650776476e86deecaae5c636aed88` as a predecessor. Verify the installed hash and receipt before merging.
+
+Check the matching readiness revision and a verified backup after deployment. A failed cutover after the migration can fall back to the retained smoke service. The operator rejects reverse transitions. Development downgrade refuses to discard a database's published versions.
+
 ## Startup and failure behavior
 
-The deployment serializes with backups, permits only matching application/operator pairs through `0006_step_timing`, starts private PostgreSQL 17 on the persistent `brewery-production-postgres` volume, provisions roles, creates a verified pre-migration backup, and runs the explicit migrator. It then checks Docker health, `/health`, `/api/v1/readiness`, and `/` on a temporary loopback candidate before switching service `brewery` on port 8080.
+The deployment serializes with backups, permits only matching application/operator pairs through `0007_recipe_publication`, starts private PostgreSQL 17 on the persistent `brewery-production-postgres` volume, provisions roles, creates a verified pre-migration backup, and runs the explicit migrator. It then checks Docker health, `/health`, `/api/v1/readiness`, and `/` on a temporary loopback candidate before switching service `brewery` on port 8080.
 
-Each release accepts an empty database, its matching revision, and the explicitly reviewed predecessors in `rollout.py`. The timing release accepts all prior supported revisions through `0005_recipe_details`. The deployer rejects reverse transitions, unknown revisions, and mismatched pairs. The post-migration revision must match the application contract.
+Each release accepts an empty database, its matching revision, and the explicitly reviewed predecessors in `rollout.py`. The publication release accepts all prior supported revisions through `0006_step_timing`. The deployer rejects reverse transitions, unknown revisions, and mismatched pairs. The post-migration revision must match the application contract.
 
 If a candidate or production switch fails, the prior UI/API is restored only if its declared revision matches the resulting database. A baseline API is incompatible after the recipe migration, a recipe API after the catalogue migration, a catalogue API after proposal retention, and a proposal API after recipe details: in that case, or if the migration result cannot be determined, recovery uses the retained health-only smoke service. Schema adoption can briefly make the old API unavailable before cutover. A failed adoption may leave the smoke service running until a corrected release succeeds. PostgreSQL and its volume are retained. No automatic schema downgrade or live database restore occurs. Future migrations require an explicit compatibility-policy update before this deployer will accept them. Preserve the root legacy image until controlled adoption passes.
 

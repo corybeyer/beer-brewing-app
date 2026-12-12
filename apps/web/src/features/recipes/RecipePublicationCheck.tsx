@@ -3,21 +3,33 @@ import { Button, Card } from '@brewery/ui';
 import { checkPublication, RecipeRequestError,
   type PublicationCheck, type RecipeOverview } from '@brewery/communications/recipes';
 
-type Props = { draft: RecipeOverview; unsaved: boolean; disabled: boolean; onReload: () => void };
+type Props = {
+  draft: RecipeOverview;
+  unsaved: boolean;
+  disabled: boolean;
+  onReload: () => void;
+  onPublish: () => void;
+};
 
-export function RecipePublicationCheck({ draft, unsaved, disabled, onReload }: Props) {
+export function RecipePublicationCheck({ draft, unsaved, disabled, onReload, onPublish }: Props) {
   const controller = useRef<AbortController | null>(null);
+  const focusTarget = useRef<string | null>(null);
   const [result, setResult] = useState<PublicationCheck | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<'conflict' | 'unavailable' | null>(null);
+  const [confirm, setConfirm] = useState(false);
 
   useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    if (focusTarget.current) document.getElementById(focusTarget.current)?.focus();
+    focusTarget.current = null;
+  }, [confirm]);
 
   async function check() {
     controller.current?.abort();
     const request = new AbortController();
     controller.current = request;
-    setBusy(true); setError(null); setResult(null);
+    setBusy(true); setError(null); setResult(null); setConfirm(false);
     try {
       const report = await checkPublication(draft, request.signal);
       if (!request.signal.aborted) setResult(report);
@@ -46,6 +58,19 @@ export function RecipePublicationCheck({ draft, unsaved, disabled, onReload }: P
       <p role="status">{result.checks_pass ? 'All draft checks passed.' : 'Complete these draft fields.'}</p>
       {!result.checks_pass && <ul>{result.issues.map((issue, index) =>
         <li key={`${issue.path}-${issue.code}-${index}`}>{issue.message}</li>)}</ul>}
+      {result.checks_pass && (confirm ? <div className="recipe-form">
+        <p>Publish version {draft.version_number}? The saved version will become read-only.</p>
+        <div className="recipe-actions">
+          <Button onClick={() => { setConfirm(false); setResult(null); onPublish(); }}>Confirm publication</Button>
+          <Button id="cancel-recipe-publication" variant="secondary" onClick={() => {
+            focusTarget.current = 'open-recipe-publication';
+            setConfirm(false);
+          }}>Cancel</Button>
+        </div>
+      </div> : <Button id="open-recipe-publication" onClick={() => {
+        focusTarget.current = 'cancel-recipe-publication';
+        setConfirm(true);
+      }}>Publish version</Button>)}
     </>}
   </Card>;
 }

@@ -3,13 +3,13 @@ import { Button, Card, SelectField, TextField } from '@brewery/ui';
 import { loadIngredients, newCreationId, RecipeRequestError, saveIngredients,
   type IngredientList, type RecipeIngredient } from '@brewery/communications/recipes';
 
-type Props = { versionId: string; editRevision: number; disabled: boolean; onDirtyChange: (dirty: boolean) => void;
+type Props = { versionId: string; editRevision: number; disabled: boolean; readOnly: boolean; onDirtyChange: (dirty: boolean) => void;
   onBusyChange: (busy: boolean) => void; onSaved: (list: IngredientList) => void };
 const categories = ['grain', 'hops', 'yeast', 'other'];
 const units = ['g', 'kg', 'oz', 'lb', 'mL', 'L', 'US_fl_oz', 'US_gal', 'count', 'packet'];
 const problem = (error: unknown) => error instanceof RecipeRequestError ? error : new RecipeRequestError('unavailable', 'Ingredients could not be loaded or saved. Please retry.');
 
-export function IngredientEditor({ versionId, editRevision, disabled, onDirtyChange, onBusyChange, onSaved }: Props) {
+export function IngredientEditor({ versionId, editRevision, disabled, readOnly, onDirtyChange, onBusyChange, onSaved }: Props) {
   const [saved, setSaved] = useState<IngredientList | null>(null);
   const [rows, setRows] = useState<RecipeIngredient[]>([]);
   const [busy, setBusy] = useState(true);
@@ -44,14 +44,14 @@ export function IngredientEditor({ versionId, editRevision, disabled, onDirtyCha
   function fieldError(index: number, field: string) {
     return error?.issues.find((issue) => issue.path === `ingredients[${index}].${field}` || issue.path === `ingredients.${index}.${field}`)?.message;
   }
-  const locked = disabled || busy;
+  const locked = disabled || busy || readOnly;
   return <Card className="content-card" aria-label="Recipe ingredients" aria-busy={busy}>
     <h2>Ingredients</h2><p className="muted">Plan the amounts you intend to use. Missing quantities and units can stay blank in a draft.</p>
     {busy && <p aria-live="polite">Loading or saving ingredients…</p>}
     {notice && <p role="status">{notice}</p>}
     {error && <div role="alert"><p>{error.message}</p>
       {error.issues.map((issue, index) => <p key={index}>{issue.path}: {issue.message}</p>)}
-      {!saved && <Button variant="secondary" disabled={locked} onClick={load}>Retry loading ingredients</Button>}
+      {!saved && <Button variant="secondary" disabled={disabled || busy} onClick={load}>Retry loading ingredients</Button>}
       {conflict && <Button variant="secondary" disabled={locked} onClick={() => void run((signal) => loadIngredients(versionId, signal), setLatest)}>Review saved ingredients</Button>}
     </div>}
     {latest && <Card className="content-card" aria-label="Latest saved ingredients"><h3>Latest saved ingredients</h3>

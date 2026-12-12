@@ -58,7 +58,7 @@ class RecipeOverviewV1(StrictModel):
     name: str | None
     description: str | None
     edit_revision: Annotated[int, Field(ge=1, le=9007199254740991)]
-    status: Literal['draft']
+    status: Literal['draft', 'published']
 
 
 class DraftPageV1(StrictModel):
@@ -213,6 +213,10 @@ class FieldIssueV1(StrictModel):
     message: str
 
 
+class PublishRecipeV1(StrictModel):
+    expected_revision: Annotated[StrictInt, Field(ge=1, lt=9007199254740991)]
+
+
 class PublicationCheckV1(StrictModel):
     version_id: str
     edit_revision: Annotated[int, Field(ge=1, le=9007199254740991)]
@@ -334,7 +338,7 @@ def install_recipe_routes(application):
         return RecipeDetailsService(PostgresRecipeDetailsStore(request.app.state.database))
 
     def result(value):
-        return RecipeOverviewV1(**asdict(value), status='draft')
+        return RecipeOverviewV1(**asdict(value))
 
     def ingredient_result(stored):
         return IngredientsV1(version_id=stored.draft.plan.version_id, edit_revision=stored.edit_revision,
@@ -385,8 +389,9 @@ def install_recipe_routes(application):
     @router.get('', response_model=DraftPageV1)
     def list_drafts(request: Request, limit: Annotated[int, Query(ge=1, le=100)] = 50,
                     offset: Annotated[int, Query(ge=0, le=100000)] = 0,
-                    q: Annotated[str, Query(max_length=200, pattern=r'^[^\x00]*$')] = ''):
-        items = service(request).store.list_drafts(limit + 1, offset, q.strip())
+                    q: Annotated[str, Query(max_length=200, pattern=r'^[^\x00]*$')] = '',
+                    include_published: bool = False):
+        items = service(request).store.list_drafts(limit + 1, offset, q.strip(), include_published)
         return DraftPageV1(items=[result(item) for item in items[:limit]],
                            next_offset=offset + limit if len(items) > limit and offset + limit <= 100000 else None)
 
@@ -407,6 +412,10 @@ def install_recipe_routes(application):
         issues = check_saved_publication(PostgresRecipeDraftStore(request.app.state.database), version_id, expected_revision)
         return PublicationCheckV1(version_id=version_id, edit_revision=expected_revision, checks_pass=not issues,
                                   issues=[FieldIssueV1(**asdict(issue)) for issue in issues])
+
+    @router.post('/{version_id}/publish', response_model=RecipeOverviewV1)
+    def publish(version_id: Annotated[str, Path(min_length=1, max_length=128)], payload: PublishRecipeV1, request: Request):
+        return result(service(request).publish(version_id, payload.expected_revision))
 
     @router.patch('/{version_id}/overview', response_model=RecipeOverviewV1)
     def update_overview(version_id: Annotated[str, Path(min_length=1, max_length=128)], payload: UpdateOverviewV1, request: Request):

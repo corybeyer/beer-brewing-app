@@ -8,6 +8,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from brewery_domain.recipe_plan import Addition, Ingredient, RecipePlan, Step
+from brewery_domain.recipe_publication import publication_issues
 from brewery_domain.recipes import (
     DraftConflict, DraftNotFound, InvalidDraft, RecipeDraft, RecipeOverview, RecipeStorageUnavailable, StoredDraft, validate_draft,
 )
@@ -111,6 +112,11 @@ def _stored(connection, row):
                        row['edit_revision'])
 
 
+def _overview_row(row):
+    return RecipeOverview(row['recipe_id'], row['id'], row['version_number'], row['name'],
+                          row['description'], row['edit_revision'], row['status'])
+
+
 class PostgresRecipeDraftStore:
     def __init__(self, engine: Engine):
         self.engine = engine
@@ -143,17 +149,47 @@ class PostgresRecipeDraftStore:
             return _stored(connection, row) if row is not None else None
 
     @_storage_errors
-    def list_drafts(self, limit: int, offset: int, name_query: str = '') -> tuple[RecipeOverview, ...]:
+    def load_overview(self, version_id: str) -> RecipeOverview | None:
+        with self.engine.connect() as connection:
+            row = connection.execute(sa.select(_version).where(_version.c.id == version_id)).mappings().one_or_none()
+            return _overview_row(row) if row is not None else None
+
+    @_storage_errors
+    def publish(self, version_id: str, expected_revision: int) -> RecipeOverview:
+        if type(expected_revision) is not int or not 1 <= expected_revision < 9007199254740991:
+            raise ValueError('Expected edit revision must allow one more version edit.')
+        with self.engine.begin() as connection:
+            row = connection.execute(sa.select(_version).where(_version.c.id == version_id)
+                                     .with_for_update()).mappings().one_or_none()
+            if row is None:
+                raise DraftNotFound('The recipe version does not exist.')
+            if row['status'] == 'published' and row['edit_revision'] == expected_revision + 1:
+                return _overview_row(row)
+            if row['status'] != 'draft' or row['edit_revision'] != expected_revision:
+                raise DraftConflict('Review the latest saved draft before publishing.')
+            issues = publication_issues(_stored(connection, row).draft)
+            if issues:
+                raise InvalidDraft(issues)
+            published = connection.execute(_version.update().where(_version.c.id == version_id).values(
+                status='published', edit_revision=expected_revision + 1,
+                updated_at=sa.func.clock_timestamp(),
+            ).returning(_version)).mappings().one()
+            return _overview_row(published)
+
+    @_storage_errors
+    def list_drafts(self, limit: int, offset: int, name_query: str = '',
+                    include_published: bool = False) -> tuple[RecipeOverview, ...]:
         if type(limit) is not int or not 1 <= limit <= 101 or type(offset) is not int or not 0 <= offset <= 100000:
             raise ValueError('Draft pagination is outside its supported bounds.')
-        statement = sa.select(_version).where(_version.c.status == 'draft')
+        statement = sa.select(_version)
+        if not include_published:
+            statement = statement.where(_version.c.status == 'draft')
         if name_query:
             statement = statement.where(_version.c.name.icontains(name_query, autoescape=True))
         with self.engine.connect() as connection:
             rows = connection.execute(statement.order_by(_version.c.created_at.desc(), _version.c.id)
                                       .limit(limit).offset(offset)).mappings()
-            return tuple(RecipeOverview(row['recipe_id'], row['id'], row['version_number'],
-                                        row['name'], row['description'], row['edit_revision']) for row in rows)
+            return tuple(_overview_row(row) for row in rows)
 
     @_storage_errors
     def save(self, draft: RecipeDraft, expected_revision: int) -> StoredDraft:

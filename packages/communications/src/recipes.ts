@@ -1,6 +1,6 @@
 export interface RecipeOverview {
   recipe_id: string; version_id: string; version_number: number;
-  name: string | null; description: string | null; edit_revision: number; status: 'draft';
+  name: string | null; description: string | null; edit_revision: number; status: 'draft' | 'published';
 }
 export interface DraftPage { items: RecipeOverview[]; next_offset: number | null }
 export interface FieldIssue { path: string; code: string; message: string }
@@ -17,7 +17,7 @@ const isFieldIssue = (issue: unknown): issue is FieldIssue =>
 export function parseOverview(value: unknown): RecipeOverview {
   if (!object(value) || typeof value.recipe_id !== 'string' || !value.recipe_id ||
       typeof value.version_id !== 'string' || !value.version_id || !positiveInteger(value.version_number) ||
-      !positiveInteger(value.edit_revision) || value.status !== 'draft' || !nullableText(value.name) || !nullableText(value.description)) {
+      !positiveInteger(value.edit_revision) || (value.status !== 'draft' && value.status !== 'published') || !nullableText(value.name) || !nullableText(value.description)) {
     throw new RecipeRequestError('invalid_response', 'The recipe service returned an unreadable draft. Please retry.');
   }
   return value as unknown as RecipeOverview;
@@ -45,9 +45,10 @@ async function request(path: string, signal: AbortSignal, method = 'GET', payloa
   }
 }
 
-export async function listDrafts(signal: AbortSignal, offset = 0, nameQuery = ''): Promise<DraftPage> {
+export async function listDrafts(signal: AbortSignal, offset = 0, nameQuery = '', includePublished = false): Promise<DraftPage> {
   const parameters = new URLSearchParams({ limit: '50', offset: String(offset) });
   if (nameQuery) parameters.set('q', nameQuery);
+  if (includePublished) parameters.set('include_published', 'true');
   const value = await request(`${endpoint}?${parameters}`, signal);
   if (!object(value) || !Array.isArray(value.items) || value.items.length > 50 ||
       !(value.next_offset === null || Number.isSafeInteger(value.next_offset) && Number(value.next_offset) > offset && Number(value.next_offset) <= 100000)) {
@@ -85,6 +86,16 @@ export async function checkPublication(draft: RecipeOverview, signal: AbortSigna
     throw new RecipeRequestError('invalid_response', 'The publication check could not be verified. Please retry.');
   }
   return value as unknown as PublicationCheck;
+}
+
+export async function publishRecipe(draft: RecipeOverview, signal: AbortSignal): Promise<RecipeOverview> {
+  const path = `${endpoint}/${encodeURIComponent(draft.version_id)}/publish`;
+  const value = parseOverview(await request(path, signal, 'POST', { expected_revision: draft.edit_revision }));
+  if (value.status !== 'published' || value.version_id !== draft.version_id || value.recipe_id !== draft.recipe_id ||
+      value.version_number !== draft.version_number || value.edit_revision !== draft.edit_revision + 1) {
+    throw new RecipeRequestError('invalid_response', 'Publication could not be verified. Review the saved version before retrying.');
+  }
+  return value;
 }
 
 export async function saveOverview(draft: RecipeOverview, name: string, description: string, signal: AbortSignal): Promise<RecipeOverview> {
