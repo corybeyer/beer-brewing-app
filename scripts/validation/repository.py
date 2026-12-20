@@ -14,7 +14,7 @@ import sys
 from urllib.parse import unquote
 
 RULES = {
-    'layout.owner', 'layout.feature', 'layout.source', 'layout.test', 'layout.contract', 'layout.migration',
+    'layout.owner', 'layout.directory', 'layout.feature', 'layout.source', 'layout.test', 'layout.contract', 'layout.migration',
     'layout.lock', 'layout.generated', 'security.file', 'security.content', 'security.ignore',
     'python.syntax', 'python.dependency', 'python.dynamic', 'python.configuration',
     'python.ddl', 'manifest.dependencies', 'manifest.exports', 'manifest.cycle', 'manifest.optional-lock',
@@ -60,6 +60,18 @@ def validate_policy(policy):
             raise ValueError('Policy dependency references an unknown owner.')
         if '*' in item['uses'] and name not in ('tests', 'scripts', 'infrastructure'):
             raise ValueError('Runtime owners cannot have wildcard dependencies.')
+    boundaries = policy.get('directory_entries')
+    if not isinstance(boundaries, dict) or not boundaries:
+        raise ValueError('Declare the protected directory boundaries.')
+    for parent, entries in boundaries.items():
+        if (not owner_of(parent, policy) or str(PurePosixPath(parent)) != parent
+                or '..' in PurePosixPath(parent).parts or not isinstance(entries, list) or not entries):
+            raise ValueError('Directory rules require an owned parent and a list of immediate children.')
+        for entry in entries:
+            if not isinstance(entry, str) or not re.fullmatch(r'[A-Za-z0-9._-]+/?', entry) or entry.rstrip('/') in ('.', '..'):
+                raise ValueError('Directory entries must be exact child names, with a trailing slash for folders.')
+        if len({name.rstrip('/') for name in entries}) != len(entries):
+            raise ValueError('Directory entries cannot repeat or name both a file and a folder.')
     for target in (*policy['python_modules'].values(), *policy['node_packages'].values()):
         if target not in policy['owners']:
             raise ValueError('Module registry references an unknown owner.')
@@ -274,6 +286,21 @@ def lock_findings(files):
     return results
 
 
+def directory_findings(path, parts, policy):
+    """Check only declared boundaries. Feature-internal nesting stays flexible."""
+    for depth in range(1, len(parts)):
+        parent = '/'.join(parts[:depth])
+        allowed_entries = policy['directory_entries'].get(parent)
+        if allowed_entries is None:
+            continue
+        entry = parts[depth] + ('/' if depth < len(parts) - 1 else '')
+        if entry not in allowed_entries and entry not in ('README.md', 'AGENTS.md'):
+            yield finding('layout.directory', path,
+                          f'Unexpected {entry} under {parent}. Use an existing owner or document a new '
+                          'boundary in scripts/validation/policy.json and docs/development/repository-layout.md.')
+            return
+
+
 def python_checks(files, policy):
     results = []
     for path, content in files.items():
@@ -290,6 +317,7 @@ def python_checks(files, policy):
             results.append(finding('layout.owner', path, 'File has no approved owner; place it under a declared concern.'))
         if path.startswith(('apps/', 'packages/')) and owner is None:
             continue
+        results.extend(directory_findings(path, parts, policy))
         if archived:
             continue  # Archived go-bys are not executable application instructions.
         if suffix in CODE and owner in ('docs', 'github', 'agents'):
@@ -307,7 +335,8 @@ def python_checks(files, policy):
             results.append(finding('layout.migration', path, 'Schema migrations/DDL belong to database or explicit provisioning.'))
         if name in ('package-lock.json', 'yarn.lock', 'pnpm-lock.yaml') and path != 'package-lock.json':
             results.append(finding('layout.lock', path, 'Use the single root npm workspace lock.'))
-        if owner == 'tests' and len(parts) > 2 and parts[1] not in ('unit', 'integration', 'contract', 'e2e', 'fixtures'):
+        if owner == 'tests' and ((len(parts) == 2 and name not in ('__init__.py', 'README.md', 'AGENTS.md'))
+                                 or len(parts) > 2 and parts[1] not in ('unit', 'integration', 'contract', 'e2e', 'fixtures')):
             results.append(finding('layout.test', path, 'Categorize tests as unit/integration/contract/e2e/fixtures.'))
         if content is None:
             continue

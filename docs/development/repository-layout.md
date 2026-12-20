@@ -44,3 +44,13 @@ The recipe library opens the batch planner and conversion picker. Common editor 
 Group browser scenarios by workflow under `tests/e2e` and share the mock server in `recipeFixture.ts`. Integration tests share `tests/fixtures/recipe_http.py`. Use `tests/unit` for pure rules and `tests/contract` to compare the documented schemas with API models.
 
 The [validator policy](../../scripts/validation/policy.json) lists feature components and endpoint segments that must stay with their owners. Update the map and positive and negative fixtures when extending these checks. Keep [current status](../plan/status.md) concise and move dated evidence to [project history](../plan/status.md#project-history).
+
+## Directory enforcement and review
+
+Run `python3 scripts/validate_repository.py` after moving files or adding a feature. The [repository policy job](../../.github/workflows/ci.yml) runs this validator and its regression tests on pull requests to main and pushes to main. The local check scans tracked and non-ignored untracked files. Empty folders and ignored local build artifacts are outside that scan.
+
+The [policy](../../scripts/validation/policy.json) defines package owners, permitted dependencies and protected directory entries. Entries ending in `/` are immediate subfolders. Other entries identify files. Each protected folder also accepts `README.md` and `AGENTS.md`. Inside a feature, organize subfolders freely while respecting the existing dependency, style, contract and test rules.
+
+For example, `apps/web/src/features/batches/steps/Review.tsx` fits the current layout. A parallel `apps/web/src/features/batchs/` folder triggers `layout.directory`. Move a misplaced file to its owner. For a deliberate new area, name its responsibility, update the map and policy together, and add a regression fixture.
+
+Use the [PR checklist](../../.github/pull_request_template.md) to review ownership with each change. At milestone boundaries, review the [feature map](#feature-map) against the tree, especially shared modules, cross-feature imports and temporary compatibility paths. Review earlier if a workflow gains a second owner or starts duplicating rules.

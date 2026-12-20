@@ -42,6 +42,7 @@ This checks the entire Git-visible working snapshot, including new untracked sou
 | Area | Checks |
 | --- | --- |
 | File ownership | Approved root files, declared app/package owners, source language placement, categorized tests, one npm lock, contracts and migrations in their owning directories |
+| [Folder and feature ownership](repository-layout.md#directory-enforcement-and-review) | Declared immediate folders and files, categorized tests, known feature component declarations and literal route paths in FastAPI and browser clients |
 | Python boundaries | Allowed package directions and external imports, literal/computed dynamic imports, relative package escape, centralized environment reads, DDL outside handlers |
 | Browser boundaries | Import/type-import/export/require/dynamic-import directions, public exports, declared dependencies, workspace registry, missing export targets, dependency cycles, and complete optional-dependency lock records across platforms |
 | Shared presentation | Screens use library controls/icons rather than native replacements or SVGs; no screen-local style/sx/css/palette props; feature CSS is layout-only |

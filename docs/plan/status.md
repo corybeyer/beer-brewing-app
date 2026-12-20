@@ -17,13 +17,13 @@ Saving a plan starts no timers and records no physical action. See [batch setup]
 
 ### Local verification on December 19
 
-Before the feature reorganization, the branch passed the repository checks, frontend production build, **305 Python tests** with disposable PostgreSQL 17 over TCP/SCRAM, and **114 browser tests** across desktop, tablet and phone. The pre-PR report matched the tested source. PostgreSQL tests verified populated upgrades, protection against destructive downgrades and a scratch restore retaining the published recipe reference, equipment settings, review items, exact replacement quantity and notes. Browser tests covered lost saves and recovery from mismatched ingredients.
+After separating the features and before adding the directory rules, the branch passed the repository checks, frontend production build, **313 Python tests** with disposable PostgreSQL 17 over TCP/SCRAM, and **114 browser tests** across desktop, tablet and phone. The generated OpenAPI document matched all 17 paths from before the reorganization. The pre-PR report matched the tested source. PostgreSQL tests verified populated upgrades, protection against destructive downgrades and a scratch restore retaining the published recipe reference, equipment settings, review items, exact replacement quantity and notes. Browser tests covered lost saves and recovery from mismatched ingredients.
 
 Before a PR, rerun the source-bound checks after the last edit. CI still needs to verify ARM64 images, PostgreSQL and the container rollout. Review and verify the [Pi operations update](../../infrastructure/deployment/production/ROLLOUT.md) before merging.
 
 ## Workspace organization
 
-Recipe editing, conversions and batch planning now have separate browser components, HTTP handlers, transport clients, versioned contract folders and feature tests. They retain the shared v1 recipe URLs. Brewing rules stay in the domain package. See the [feature map](../development/repository-layout.md#feature-map) and [proposed ADR-0018](../architecture/decisions/0018-feature-ownership.md).
+Recipe editing, conversions and batch planning now have separate browser components, HTTP handlers, transport clients, versioned contract folders and feature tests. They retain the shared v1 recipe URLs. Brewing rules stay in the domain package. The repository validator checks protected folders and feature ownership. PRs include a manual ownership review. See the [feature map](../development/repository-layout.md#feature-map) and [proposed ADR-0018](../architecture/decisions/0018-feature-ownership.md).
 
 ## Next action
 
