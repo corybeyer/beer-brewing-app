@@ -82,11 +82,15 @@ Migration `0007_recipe_publication` allows publication and protects published re
 
 Check the matching readiness revision and a verified backup after deployment. A failed cutover after the migration can fall back to the retained smoke service. The operator rejects reverse transitions. Development downgrade refuses to discard a database's published versions.
 
+## Upgrading installed operations before numbered recipe revisions
+
+Migration `0008_recipe_revisions` adds immutable parent links for new numbered drafts. The guarded updater accepts the publication operations hash `6406b740a5c64c188c7313ba913d65481189a24269b8a67f8623ab5e2c5b3b88`. After CI and review, install operations from the exact reviewed commit and verify the installed hash and receipt before merging. The development downgrade refuses when parent links exist.
+
 ## Startup and failure behavior
 
-The deployment serializes with backups, permits only matching application/operator pairs through `0007_recipe_publication`, starts private PostgreSQL 17 on the persistent `brewery-production-postgres` volume, provisions roles, creates a verified pre-migration backup, and runs the explicit migrator. It then checks Docker health, `/health`, `/api/v1/readiness`, and `/` on a temporary loopback candidate before switching service `brewery` on port 8080.
+The deployment serializes with backups, permits only matching application/operator pairs through `0008_recipe_revisions`, starts private PostgreSQL 17 on the persistent `brewery-production-postgres` volume, provisions roles, creates a verified pre-migration backup, and runs the explicit migrator. It then checks Docker health, `/health`, `/api/v1/readiness`, and `/` on a temporary loopback candidate before switching service `brewery` on port 8080.
 
-Each release accepts an empty database, its matching revision, and the explicitly reviewed predecessors in `rollout.py`. The publication release accepts all prior supported revisions through `0006_step_timing`. The deployer rejects reverse transitions, unknown revisions, and mismatched pairs. The post-migration revision must match the application contract.
+Each release accepts an empty database, its matching revision, and the explicitly reviewed predecessors in `rollout.py`. The recipe revisions release accepts all prior supported revisions through `0007_recipe_publication`. The deployer rejects reverse transitions, unknown revisions, and mismatched pairs. The post-migration revision must match the application contract.
 
 If a candidate or production switch fails, the prior UI/API is restored only if its declared revision matches the resulting database. A baseline API is incompatible after the recipe migration, a recipe API after the catalogue migration, a catalogue API after proposal retention, and a proposal API after recipe details: in that case, or if the migration result cannot be determined, recovery uses the retained health-only smoke service. Schema adoption can briefly make the old API unavailable before cutover. A failed adoption may leave the smoke service running until a corrected release succeeds. PostgreSQL and its volume are retained. No automatic schema downgrade or live database restore occurs. Future migrations require an explicit compatibility-policy update before this deployer will accept them. Preserve the root legacy image until controlled adoption passes.
 

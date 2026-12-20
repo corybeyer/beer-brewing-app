@@ -17,6 +17,7 @@ from brewery_database.recipes import PostgresRecipeDraftStore
 from brewery_database.catalogue import PostgresFermentableCatalog
 from brewery_database.proposals import PostgresConversionProposalStore
 from brewery_database.recipe_details import PostgresRecipeDetailsStore
+from brewery_database.recipe_revisions import PostgresRecipeRevisionStore
 from brewery_domain.conversion_proposals import (
     ConversionProposalConflict, ConversionProposalUnavailable, InvalidConversionProposal,
     StaleConversionProposal, propose_single_grain_substitution,
@@ -416,6 +417,14 @@ def install_recipe_routes(application):
     @router.post('/{version_id}/publish', response_model=RecipeOverviewV1)
     def publish(version_id: Annotated[str, Path(min_length=1, max_length=128)], payload: PublishRecipeV1, request: Request):
         return result(service(request).publish(version_id, payload.expected_revision))
+
+    @router.post('/{version_id}/revisions', response_model=RecipeOverviewV1, status_code=201,
+                 responses={200: {'model': RecipeOverviewV1, 'description': 'Revision creation key already exists'}})
+    def create_revision(version_id: Annotated[str, Path(min_length=1, max_length=128)], payload: CreateDraftV1,
+                        request: Request, response: Response):
+        value, created = PostgresRecipeRevisionStore(request.app.state.database).create(version_id, payload.creation_id)
+        response.status_code = 201 if created else 200
+        return result(value)
 
     @router.patch('/{version_id}/overview', response_model=RecipeOverviewV1)
     def update_overview(version_id: Annotated[str, Path(min_length=1, max_length=128)], payload: UpdateOverviewV1, request: Request):

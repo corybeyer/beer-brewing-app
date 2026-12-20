@@ -98,6 +98,15 @@ export async function publishRecipe(draft: RecipeOverview, signal: AbortSignal):
   return value;
 }
 
+export async function createRecipeRevision(source: RecipeOverview, creationId: string, signal: AbortSignal): Promise<RecipeOverview> {
+  const path = `${endpoint}/${encodeURIComponent(source.version_id)}/revisions`;
+  const value = parseOverview(await request(path, signal, 'POST', { creation_id: creationId }));
+  if (value.version_id === source.version_id || value.recipe_id !== source.recipe_id || value.version_number <= source.version_number) {
+    throw new RecipeRequestError('invalid_response', 'The new revision could not be verified. Retry with the same creation request.');
+  }
+  return value;
+}
+
 export async function saveOverview(draft: RecipeOverview, name: string, description: string, signal: AbortSignal): Promise<RecipeOverview> {
   const value = parseOverview(await request(`${endpoint}/${encodeURIComponent(draft.version_id)}/overview`, signal, 'PATCH', {
     expected_revision: draft.edit_revision, name: name.trim() || null, description: description || null,

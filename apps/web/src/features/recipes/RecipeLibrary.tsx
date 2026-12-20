@@ -5,7 +5,7 @@ import {
 } from '@brewery/ui';
 import { Icon } from '@brewery/design-system/icons';
 import {
-  createDraft, listDrafts, loadDraft, newCreationId, publishRecipe, RecipeRequestError, saveOverview,
+  createDraft, createRecipeRevision, listDrafts, loadDraft, newCreationId, publishRecipe, RecipeRequestError, saveOverview,
   type RecipeOverview,
 } from '@brewery/communications/recipes';
 import { IngredientEditor } from './IngredientEditor';
@@ -17,11 +17,11 @@ import './RecipeLibrary.css';
 
 type Selection = { kind: 'create' } | { kind: 'open'; id: string };
 const pendingKey = 'brewery.pending-draft-creation.v1';
-function storedKey(): string | null {
-  try { const value = sessionStorage.getItem(pendingKey); return value && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value) ? value : null; } catch { return null; }
+function storedKey(key = pendingKey): string | null {
+  try { const value = sessionStorage.getItem(key); return value && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value) ? value : null; } catch { return null; }
 }
-function rememberKey(value: string | null) {
-  try { if (value) sessionStorage.setItem(pendingKey, value); else sessionStorage.removeItem(pendingKey); } catch { /* Memory still retains the current request. */ }
+function rememberKey(value: string | null, key = pendingKey) {
+  try { if (value) sessionStorage.setItem(key, value); else sessionStorage.removeItem(key); } catch { /* Memory still retains the current request. */ }
 }
 function requestError(error: unknown): RecipeRequestError {
   return error instanceof RecipeRequestError ? error : new RecipeRequestError('unavailable', 'The recipe request could not be completed. Please retry.');
@@ -36,7 +36,7 @@ export function RecipeLibrary({ active = true }: { active?: boolean }) {
   const activeSearch = useRef('');
   const [selected, setSelected] = useState<RecipeOverview | null>(null);
   const [name, setName] = useState(''); const [description, setDescription] = useState('');
-  const [busy, setBusy] = useState<'create' | 'open' | 'save' | 'review' | 'publish' | null>(null);
+  const [busy, setBusy] = useState<'create' | 'open' | 'save' | 'review' | 'publish' | 'revise' | null>(null);
   const [error, setError] = useState<RecipeRequestError | null>(null);
   const [notice, setNotice] = useState('');
   const [conflict, setConflict] = useState(false);
@@ -53,6 +53,7 @@ export function RecipeLibrary({ active = true }: { active?: boolean }) {
   const creationId = useRef<string | null>(storedKey());
   const listController = useRef<AbortController | null>(null);
   const actionController = useRef<AbortController | null>(null);
+  const revisionKeys = useRef(new Map<string, string>());
   const focusRequested = useRef(false);
   const overviewDirty = selected !== null && (name !== (selected.name ?? '') || description !== (selected.description ?? ''));
   const planDirty = ingredientsDirty || stepsDirty || detailsDirty;
@@ -141,6 +142,22 @@ export function RecipeLibrary({ active = true }: { active?: boolean }) {
       void refresh();
     });
   }
+  function revise() {
+    if (!selected || !published || busy || planBusy) return;
+    const storageKey = `${pendingKey}.revision.${selected.version_id}`;
+    const key = revisionKeys.current.get(storageKey) ?? storedKey(storageKey) ?? newCreationId();
+    revisionKeys.current.set(storageKey, key);
+    rememberKey(key, storageKey);
+    void run('revise', (signal) => createRecipeRevision(selected, key, signal), (value) => {
+      revisionKeys.current.delete(storageKey);
+      rememberKey(null, storageKey);
+      show(value);
+      setNotice(value.status === 'draft'
+        ? `Opened draft version ${value.version_number} based on published version ${selected.version_number}.`
+        : `Opened published version ${value.version_number}.`);
+      void refresh();
+    });
+  }
   function acceptLatest(keepValues: boolean) {
     if (!latest) return;
     if (keepValues) { focusRequested.current = true; setSelected(latest); setConflict(false); setLatest(null); setNotice('Latest version reviewed. Your values are still here; save when ready.'); }
@@ -189,7 +206,7 @@ export function RecipeLibrary({ active = true }: { active?: boolean }) {
             title="Every good batch starts with a recipe." description="Create a draft and start with a name and your notes." />)}
           {items.map((draft) => <Card className="content-card" key={draft.version_id}>
             <Badge>{draft.status === 'published' ? 'Published' : 'Draft'} · Version {draft.version_number}</Badge><h2>{draft.name ?? 'Untitled draft'}</h2>
-            <Button variant="secondary" disabled={planBusy || conversionBusy || busy !== null} aria-label={`Open ${draft.name ?? 'untitled draft'}`}
+            <Button variant="secondary" disabled={planBusy || conversionBusy || busy !== null} aria-label={`Open ${draft.name ?? 'untitled draft'}${draft.version_number > 1 ? `, version ${draft.version_number}` : ''}`}
               onClick={() => choose({ kind: 'open', id: draft.version_id })}>{draft.status === 'published' ? 'View version' : selected?.version_id === draft.version_id ? 'Editing this draft' : 'Open draft'}</Button>
           </Card>)}
           <div className="recipe-actions"><Button variant="secondary" busy={listState === 'loading'} onClick={() => void refresh()}>Refresh drafts</Button>
@@ -201,6 +218,8 @@ export function RecipeLibrary({ active = true }: { active?: boolean }) {
       <aside className="recipe-editor" aria-label="Recipe overview editor">
         {selected ? <Card className="content-card"><Badge>{published ? 'Published' : 'Draft'} · Version {selected.version_number}</Badge><h2 id="recipe-overview-heading" tabIndex={published ? -1 : undefined}>Recipe overview</h2>
           <p className="muted">{published ? 'This published version is read-only.' : 'A name and a little context are enough to start. Incomplete drafts stay drafts.'}</p>
+          {published && <Button variant="secondary" busy={busy === 'revise'} disabled={busy !== null || planBusy}
+            onClick={revise}>{busy === 'revise' ? 'Creating revision…' : 'Create draft revision'}</Button>}
           {latest && <Card className="content-card" aria-label="Latest saved overview" aria-live="polite"><h3>Latest saved version</h3>
             <p><strong>{latest.name ?? 'Untitled draft'}</strong></p><p>{latest.description ?? 'No description saved.'}</p>
             <div className="recipe-actions">{latest.status === 'draft' && <Button disabled={planDirty || planBusy || conversionBusy || busy !== null} onClick={() => acceptLatest(true)}>Keep my values</Button>}

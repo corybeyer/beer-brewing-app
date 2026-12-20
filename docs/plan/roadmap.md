@@ -26,9 +26,9 @@ M2 has [recipe-plan validation](../requirements/recipe-plan-validation.md) and l
 
 PR #24 added [ingredient portions on steps](../requirements/recipe-plan-validation.md#ingredient-portions-on-steps), PR #25 added recipe name search, and PR #26 deployed [draft step timing](../requirements/recipe-plan-validation.md#draft-step-timing) to the Pi. PR #27 merged the [publication check](../requirements/recipe-plan-validation.md#publication-check). [PR #28](https://github.com/corybeyer/beer-brewing-app/pull/28) adds explicit publication and read-only versions in migration `0007_recipe_publication`. Its next release steps are CI, review, and verification of the Pi operations update before merge.
 
-### Remaining M2 work
+The next slice creates a numbered draft from a published version and records its parent under migration `0008_recipe_revisions` (UI-02/UI-05, AC-03). It follows the publication release.
 
-- Create a numbered draft from a published version, retain its provenance, and verify that older published versions and their data remain intact (UI-02/UI-05, AC-03).
+### Remaining M2 work
 - Define the remaining ingredient specifications, step action types, vessel roles, targets, and confirmation rules (UI-02/UI-04).
 - Define gravity target purposes and units, BJCP edition and style selection, custom classification, and style filtering (UI-04/UI-05, D-03).
 - Complete end-to-end acceptance for AC-01 through AC-03. AC-03's batch-history evidence depends on the M3 batch snapshot flow.

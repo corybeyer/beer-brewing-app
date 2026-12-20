@@ -1,6 +1,6 @@
 # Recipe and conversion HTTP contract v1
 
-M2/UI-02/UI-04/UI-05 under [proposed ADR-0011](../../../../../docs/architecture/decisions/0011-manual-recipe-overview.md). Recipe versions can be draft or published. The interface supports publication and read-only access to published versions. Batch start and new revisions remain separate. Generated model schemas in this directory are tested against the implemented transport models. OpenAPI is served at `/api/v1/openapi.json`.
+M2/UI-02/UI-04/UI-05 under [proposed ADR-0011](../../../../../docs/architecture/decisions/0011-manual-recipe-overview.md). Recipe versions can be draft or published. The interface supports publication and read-only access to published versions. Batch start remains separate. Generated model schemas in this directory are tested against the implemented transport models. OpenAPI is served at `/api/v1/openapi.json`.
 
 | Method and path | Request / response |
 | --- | --- |
@@ -8,6 +8,7 @@ M2/UI-02/UI-04/UI-05 under [proposed ADR-0011](../../../../../docs/architecture/
 | POST `/api/v1/recipe-drafts` | `create-draft.schema.json`: creation_id is UUID v4. First request creates an empty numbered version and returns 201 overview; repeated key returns 200 current overview without overwriting it. Simultaneous retries create one draft. |
 | GET `/api/v1/recipe-drafts/{version_id}/publication-check?expected_revision=1` | `publication-check.schema.json`: saved version ID, revision, check result, and field issues. Mismatched revision returns 409. The check leaves the draft unchanged. |
 | POST `/api/v1/recipe-drafts/{version_id}/publish` | `publish-recipe.schema.json`: expected revision. Rechecks completeness and makes the version read-only in one transaction. Returns the published overview. Repeating the successful request returns the same published overview. |
+| POST `/api/v1/recipe-drafts/{version_id}/revisions` | `create-draft.schema.json` with a UUID v4. Copies the published source into the next numbered draft of the same recipe and retains the parent link. Returns 201 for a new draft and 200 with the current overview on retry. A draft source returns 409. |
 | GET `/api/v1/recipe-drafts/{version_id}` | `overview.schema.json`; 404 if absent. Version IDs are path segments of 1–128 characters; HTTP-created IDs are UUID strings. |
 | PATCH `/api/v1/recipe-drafts/{version_id}/overview` | `update-overview.schema.json`: expected_revision, name, and description are all required. Explicit null clears an optional field. Only these two text fields change; complete ingredient/step data stays intact. Returns the saved overview with edit_revision incremented once. |
 | GET `/api/v1/recipe-drafts/{version_id}/steps` | `steps.schema.json`: version ID, shared edit revision, ordered steps and additions, and saved ingredients from one snapshot. |

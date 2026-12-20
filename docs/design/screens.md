@@ -66,7 +66,7 @@ Described in the reference; its image was not supplied in the current image set.
 
 Checks: a custom recipe can be saved; classification is preserved in version/batch history; missing required publication fields have clear feedback. Current editor coverage includes optional source, descriptive tags, and explicit fermenter/kettle/packaged volume targets; BJCP classification and gravity targets remain unavailable pending D-03 decisions.
 
-The publication check reviews the saved revision and lists fields that need attention. Save pending edits before running it. After the check passes, explicit confirmation publishes a read-only version. Creating a new draft revision remains planned.
+The publication check reviews the saved revision and lists fields that need attention. Save pending edits before running it. After the check passes, explicit confirmation publishes a read-only version. Open a published version and choose Create draft revision to edit its numbered copy. The original remains read-only.
 
 ## UI-06: Batch setup
 

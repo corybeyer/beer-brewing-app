@@ -1,5 +1,6 @@
 """Verify privileges using real, separately authenticated PostgreSQL roles."""
 
+from decimal import Decimal
 import os
 import secrets
 from unittest.mock import patch
@@ -14,6 +15,7 @@ from sqlalchemy.exc import ProgrammingError
 from brewery_api.api import create_app
 from brewery_database.catalogue import PostgresFermentableCatalog
 from tests.fixtures.catalogue_support import grain
+from brewery_database.recipe_revisions import PostgresRecipeRevisionStore
 from brewery_database.recipes import PostgresRecipeDraftStore
 from brewery_domain.recipe_plan import Ingredient, RecipePlan, Step
 from brewery_domain.recipes import RecipeDraft
@@ -156,6 +158,27 @@ class DatabaseRoleTests(PostgreSQLTestCase):
                 with self.subTest(statement=statement), self.assertRaises(psycopg.errors.InsufficientPrivilege):
                     app.execute(statement)
 
+
+    def test_runtime_creates_lineage_and_cannot_rewrite_it(self):
+        self.migrate_as_owner()
+        engine = create_engine(self.url.set(username=self.application, password=self.application_password))
+        self.addCleanup(engine.dispose)
+        store = PostgresRecipeDraftStore(engine)
+        version_id = 'published-version'
+        draft = RecipeDraft('recipe', 1, RecipePlan(version_id,
+            (Ingredient('malt', version_id, Decimal('4'), 'kg', 'Pale malt', 'grain'),),
+            (Step('mash', version_id, title='Mash', instructions='Mash the grain.'),)), 'Pale ale')
+        store.create(draft)
+        store.publish(version_id, 1)
+        copy, created = PostgresRecipeRevisionStore(engine).create(version_id, uuid4())
+        self.assertTrue(created)
+        self.assertEqual(copy.version_number, 2)
+        with self.connect_as(self.application, self.application_password) as app:
+            row = app.execute('SELECT parent_version_id FROM recipe_version_lineage WHERE version_id = %s',
+                              (copy.version_id,)).fetchone()
+            self.assertEqual(row[0], version_id)
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                app.execute('UPDATE recipe_version_lineage SET parent_version_id = version_id')
 
     def test_runtime_proposal_history_is_append_only(self):
         from brewery_database.proposals import PostgresConversionProposalStore

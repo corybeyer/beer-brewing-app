@@ -2,11 +2,15 @@
 
 As of December 11, 2026 (America/Chicago). This is a development snapshot.
 
-## Current work: M2 recipe publication
+## Current work: M2 numbered recipe revisions
+
+The local revision flow copies a published recipe's plan and details to a new numbered draft and records its parent. A repeated creation request returns the same version. Migration `0008_recipe_revisions` preserves publication in `0007_recipe_publication` and adds version lineage. Batch snapshot verification remains open.
+
+## M2 recipe publication
 
 [PR #28](https://github.com/corybeyer/beer-brewing-app/pull/28) adds explicit publication. The transaction locks and revalidates the saved draft revision, then freezes the version and its plan data. Published versions stay searchable and can be reopened read-only. Migration `0007_recipe_publication` requires passing CI, review, and verification of the Pi operations update before merge. See [proposed ADR-0016](../architecture/decisions/0016-recipe-publication-check.md).
 
-Local verification passed all 298 Python tests against disposable PostgreSQL 17 over TCP/SCRAM and all 105 browser checks, plus the frontend production build. A populated draft retained its timing, details, and edit revision through the upgrade. Concurrent publication retries returned the same version, and a separate backup check verified a scratch restore containing a published recipe. Creating a numbered draft from a published version and verifying batch snapshots remain open.
+Local verification passed all 298 Python tests against disposable PostgreSQL 17 over TCP/SCRAM and all 105 browser checks, plus the frontend production build. A populated draft retained its timing, details, and edit revision through the upgrade. Concurrent publication retries returned the same version, and a separate backup check verified a scratch restore containing a published recipe. Numbered draft revisions and batch snapshots are separate slices.
 
 ## M2 recipe publication check
 

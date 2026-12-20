@@ -356,6 +356,41 @@ test('published recipe panels can retry loading and stay read-only', async ({ pa
   await expect(page.getByRole('textbox', { name: 'Source', exact: true })).toBeDisabled();
 });
 
+test('copy a published version into an editable draft and retry a lost response', async ({ page }) => {
+  const api = await server(page);
+  const id = 'published-version';
+  const original: RecipeOverview = { recipe_id: 'revision-recipe', version_id: id, version_number: 1,
+    name: 'Pale ale', description: 'Original notes', edit_revision: 4, status: 'published' };
+  api.drafts.set(id, original);
+  const keys: string[] = [];
+  await page.route('**/revisions', (route) => {
+    const body = route.request().postDataJSON();
+    keys.push(body.creation_id);
+    const copy: RecipeOverview = { ...original, version_id: 'draft-revision', version_number: 2, status: 'draft', edit_revision: 1 };
+    api.drafts.set(copy.version_id, copy);
+    if (keys.length === 1) return route.abort('failed');
+    return route.fulfill({ status: 200, json: copy });
+  });
+  await page.goto('/');
+  const openOriginal = page.getByRole('button', { name: 'Open Pale ale', exact: true });
+  const revise = page.getByRole('button', { name: 'Create draft revision', exact: true });
+  await openOriginal.click();
+  await revise.click();
+  await expect(page.getByRole('alert')).toContainText('could not be completed');
+  await page.reload();
+  await openOriginal.click();
+  await revise.click();
+  await expect(page.getByText('Opened draft version 2 based on published version 1.')).toBeVisible();
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).toBe(keys[0]);
+  await expect(page.getByRole('textbox', { name: 'Recipe name', exact: true })).toBeEditable();
+  await expect(page.getByRole('textbox', { name: 'Description', exact: true })).toHaveValue('Original notes');
+  await expect(page.getByRole('button', { name: 'Open Pale ale, version 2', exact: true })).toBeVisible();
+  await openOriginal.click();
+  await expect(page.getByText('This published version is read-only.')).toBeVisible();
+  expect(api.drafts.get(id)).toEqual(original);
+});
+
 test('recipe name search finds a draft beyond the first page and restores the library when cleared', async ({ page }) => {
   const api = await server(page);
   for (let index = 0; index < 51; index += 1) {
