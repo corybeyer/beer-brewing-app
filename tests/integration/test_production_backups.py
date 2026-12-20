@@ -203,6 +203,10 @@ class ProductionBackupTests(PostgreSQLTestCase):
         PostgresBatchPlans(self.engine).save('v1', dict(creation_id=uuid4(), name='Ale',
             planned_date=date(2027, 1, 1), volume_ml=18927, equipment='Cooler',
             profile_name='Garage', review=['equipment'],
+            preparation=dict(layout=dict(vessels=[dict(role='mash', name='Cooler', capacity_ml=25000,
+                                                        input_source='manual')], connections=[]),
+                             transfers=[], portions=[dict(step_id='mash', ingredient_id='hops',
+                                                         quantity='0.123456789012')]),
             substitutions=[dict(ingredient_id='hops', name='Cascade', quantity='0.123456789012', notes='Local')]))
         fingerprint = self.deployment.table_fingerprints
         restored = []
@@ -214,6 +218,8 @@ class ProductionBackupTests(PostgreSQLTestCase):
                     "SELECT b.equipment FROM batch_plan b JOIN recipe_version v ON b.version_id = v.id "
                     "WHERE v.status = 'published' AND v.id = 'v1' AND b.volume_ml = 18927 "
                     "AND b.profile_name = 'Garage' AND b.review = ARRAY['equipment'] "
+                    "AND b.preparation->'layout'->'vessels'->0->>'name' = 'Cooler' "
+                    "AND b.preparation->'portions'->0->>'quantity' = '0.123456789012' "
                     "AND b.substitutions->0->>'quantity' = '0.123456789012' "
                     "AND b.substitutions->0->>'notes' = 'Local'", database), 'Cooler')
             return fingerprint(database, query)

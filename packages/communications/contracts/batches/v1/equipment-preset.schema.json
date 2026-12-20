@@ -1,10 +1,124 @@
 {
+  "$defs": {
+    "ConnectionV1": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "enum": [
+            "hlt",
+            "mash",
+            "kettle",
+            "fermenter"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "enum": [
+            "hlt",
+            "mash",
+            "kettle",
+            "fermenter"
+          ],
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "target"
+      ],
+      "title": "ConnectionV1",
+      "type": "object"
+    },
+    "LayoutV1": {
+      "additionalProperties": false,
+      "properties": {
+        "connections": {
+          "items": {
+            "$ref": "#/$defs/ConnectionV1"
+          },
+          "maxItems": 12,
+          "title": "Connections",
+          "type": "array"
+        },
+        "vessels": {
+          "items": {
+            "$ref": "#/$defs/VesselV1"
+          },
+          "maxItems": 4,
+          "title": "Vessels",
+          "type": "array"
+        }
+      },
+      "required": [
+        "vessels",
+        "connections"
+      ],
+      "title": "LayoutV1",
+      "type": "object"
+    },
+    "VesselV1": {
+      "additionalProperties": false,
+      "properties": {
+        "capacity_ml": {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Capacity Ml",
+          "type": "integer"
+        },
+        "input_source": {
+          "enum": [
+            "manual",
+            "sensor"
+          ],
+          "title": "Input Source",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "hlt",
+            "mash",
+            "kettle",
+            "fermenter"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "name",
+        "capacity_ml",
+        "input_source"
+      ],
+      "title": "VesselV1",
+      "type": "object"
+    }
+  },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
     "equipment": {
       "title": "Equipment",
       "type": "string"
+    },
+    "layout": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LayoutV1"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "profile_name": {
       "title": "Profile Name",

@@ -94,7 +94,7 @@ class RecipeRequestBoundary:
 
         if scope['method'] in ('POST', 'PATCH'):
             body_limit = (MAX_INGREDIENT_BODY_BYTES if path.endswith('/ingredients') else
-                          MAX_STEP_BODY_BYTES if path.endswith(('/steps', '/batch-plans')) else MAX_BODY_BYTES)
+                          MAX_STEP_BODY_BYTES if path.endswith(('/steps', '/batch-plans', '/batch-plans/check')) else MAX_BODY_BYTES)
             if headers.get('content-type', '').split(';')[0].lower() != 'application/json':
                 return await reject(415, 'unsupported_media_type', 'Recipe changes require JSON.')
             try:

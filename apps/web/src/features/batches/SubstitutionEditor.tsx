@@ -14,7 +14,7 @@ export function SubstitutionEditor({ ingredients, changes, disabled, onChange }:
   const remaining = ingredients.filter(row => !changes.some(change => change.ingredient_id === row.id));
   return <>
     <h4>Ingredient substitutions</h4>
-    <p>Optional. Replacements apply only to this batch. Review step portions separately if the amount changes.</p>
+    <p>Optional. Replacements apply only to this batch. Check the portions below when an amount changes.</p>
     <SelectField label="Ingredient to replace" disabled={disabled || !remaining.length || changes.length >= 100}
       value="" onChange={event => {
         const source = remaining.find(row => row.id === event.target.value);
