@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "equipment": {
+      "title": "Equipment",
+      "type": "string"
+    },
+    "profile_name": {
+      "title": "Profile Name",
+      "type": "string"
+    }
+  },
+  "required": [
+    "profile_name",
+    "equipment"
+  ],
+  "title": "EquipmentPresetV1",
+  "type": "object"
+}

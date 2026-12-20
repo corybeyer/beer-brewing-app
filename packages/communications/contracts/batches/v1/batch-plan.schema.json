@@ -1,0 +1,117 @@
+{
+  "$defs": {
+    "BatchSubstitutionV1": {
+      "additionalProperties": false,
+      "properties": {
+        "ingredient_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Ingredient Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 200,
+          "title": "Name",
+          "type": "string"
+        },
+        "notes": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Notes",
+          "type": "string"
+        },
+        "quantity": {
+          "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,12})?$",
+          "title": "Quantity",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ingredient_id",
+        "name",
+        "quantity"
+      ],
+      "title": "BatchSubstitutionV1",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "creation_id": {
+      "format": "uuid4",
+      "title": "Creation Id",
+      "type": "string"
+    },
+    "equipment": {
+      "maxLength": 1000,
+      "title": "Equipment",
+      "type": "string"
+    },
+    "name": {
+      "maxLength": 120,
+      "title": "Name",
+      "type": "string"
+    },
+    "planned_date": {
+      "format": "date",
+      "title": "Planned Date",
+      "type": "string"
+    },
+    "profile_name": {
+      "anyOf": [
+        {
+          "maxLength": 80,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Profile Name"
+    },
+    "review": {
+      "items": {
+        "enum": [
+          "recipe",
+          "ingredients",
+          "equipment",
+          "volume"
+        ],
+        "type": "string"
+      },
+      "maxItems": 4,
+      "title": "Review",
+      "type": "array"
+    },
+    "substitutions": {
+      "items": {
+        "$ref": "#/$defs/BatchSubstitutionV1"
+      },
+      "maxItems": 100,
+      "title": "Substitutions",
+      "type": "array"
+    },
+    "version_id": {
+      "title": "Version Id",
+      "type": "string"
+    },
+    "volume_ml": {
+      "maximum": 2147483647,
+      "minimum": 1,
+      "title": "Volume Ml",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "creation_id",
+    "name",
+    "equipment",
+    "planned_date",
+    "volume_ml",
+    "version_id"
+  ],
+  "title": "BatchPlanV1",
+  "type": "object"
+}

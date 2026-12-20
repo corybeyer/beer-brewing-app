@@ -174,6 +174,11 @@ class DatabaseRoleTests(PostgreSQLTestCase):
         self.assertTrue(created)
         self.assertEqual(copy.version_number, 2)
         with self.connect_as(self.application, self.application_password) as app:
+            app.execute("INSERT INTO batch_plan (creation_id, version_id, name, planned_date, volume_ml, equipment) "
+                        "VALUES (%s, %s, 'Ale', CURRENT_DATE, 19000, 'Kettle')", (uuid4(), version_id))
+            self.assertEqual(app.execute('SELECT volume_ml FROM batch_plan').fetchone()[0], 19000)
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege), app.transaction():
+                app.execute("UPDATE batch_plan SET name = 'Changed'")
             row = app.execute('SELECT parent_version_id FROM recipe_version_lineage WHERE version_id = %s',
                               (copy.version_id,)).fetchone()
             self.assertEqual(row[0], version_id)

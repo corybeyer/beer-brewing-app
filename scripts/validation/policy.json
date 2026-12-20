@@ -16,6 +16,18 @@
     ".dockerignore",
     ".env.example"
   ],
+  "features": {
+    "batches": {
+      "components": ["BatchPlanner", "EquipmentProfilePicker", "PlanningChecklist", "SubstitutionEditor", "SavedSubstitutions"],
+      "routes": ["batch-plans", "equipment/profiles"],
+      "http": "batch_http.py"
+    },
+    "conversions": {
+      "components": ["ConversionPicker"],
+      "routes": ["conversion-proposals", "catalogue/grains"],
+      "http": "conversion_http.py"
+    }
+  },
   "owners": {
     "web": {
       "root": "apps/web",

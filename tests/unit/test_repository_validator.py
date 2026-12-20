@@ -11,6 +11,13 @@ POLICY = json.loads((ROOT / 'scripts/validation/policy.json').read_text())
 
 
 class RepositoryValidatorTests(unittest.TestCase):
+    def test_feature_routes_belong_to_their_http_module(self):
+        for name, decorator in [('batch', "router.get('/{version_id}/batch-plans')"),
+                                ('conversion', "api.post(path='/conversion-proposals/{id}/apply')")]:
+            source = f'@{decorator}\nasync def route(): pass'
+            self.assertIn('layout.feature', self.rules({'apps/api/brewery_api/recipe_http.py': source}))
+            self.assertNotIn('layout.feature', self.rules({f'apps/api/brewery_api/{name}_http.py': source}))
+
     def test_optional_native_dependencies_are_locked_for_other_platforms(self):
         packages = {
             'apps/web/node_modules/compiler': {'version': '7.0.2', 'optionalDependencies': {

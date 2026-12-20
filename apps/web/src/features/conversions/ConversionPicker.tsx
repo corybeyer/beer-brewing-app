@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Card, SelectField, TextField } from '@brewery/ui';
 import {
-  applyConversion, createConversionPreview, listGrainProfiles, loadConversionPreview, loadIngredients, newCreationId,
-  RecipeRequestError, type ConversionPreview, type GrainProfile, type RecipeIngredient,
+  applyConversion, createConversionPreview, listGrainProfiles, loadConversionPreview,
+  type ConversionPreview, type GrainProfile,
+} from '@brewery/communications/conversions';
+import {
+  loadIngredients, newCreationId, RecipeRequestError, type RecipeIngredient,
 } from '@brewery/communications/recipes';
 
 type Props = { versionId: string; revision: number; disabled: boolean; onBusyChange: (busy: boolean) => void;
@@ -85,7 +88,7 @@ export function ConversionPicker({ versionId, revision, disabled, onBusyChange, 
     finally { setBusy(false); onBusyChange(false); }
   }
 
-  return <Card className="content-card recipe-form" aria-label="Grain conversion picker" aria-busy={busy}>
+  return <Card className="content-card editor-form" aria-label="Grain conversion picker" aria-busy={busy}>
     <h2>Explore a grain conversion</h2>
     <p className="muted">This estimates equal gravity contribution. It does not claim equal flavor or brewing behavior, or adapt mash instructions. Review your mash plan separately.</p>
     {busy && <p aria-live="polite">Loading conversion data or saving…</p>}
@@ -123,7 +126,7 @@ export function ConversionPicker({ versionId, revision, disabled, onBusyChange, 
       <h3>Review this proposed change</h3><p><strong>{source?.name ?? 'Source ingredient'}</strong> · {source?.quantity} {source?.unit} → <strong>{preview.target_name}</strong> · {preview.target_amount} {preview.target_unit}</p>
       <p>Exact result: {preview.exact_amount_numerator}/{preview.exact_amount_denominator} {preview.target_unit}. Comparison point: {preview.comparison_point}.</p>
       <p>{preview.weighing_note}</p><p>Catalog record: {target?.source_label}; flavor similarity is not established.</p>
-      <div className="recipe-actions"><Button busy={busy} disabled={busy || disabled} onClick={() => void apply()}>Apply this conversion</Button>
+      <div className="editor-actions"><Button busy={busy} disabled={busy || disabled} onClick={() => void apply()}>Apply this conversion</Button>
         <Button variant="secondary" disabled={busy || disabled} onClick={() => { setPreview(null); setPendingProposalId(null); }}>Revise assumptions</Button></div>
     </Card>}
   </Card>;

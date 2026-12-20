@@ -37,7 +37,7 @@ Checks: refresh during a hold without resetting time; recover after service rest
 
 Checks: reject cycles and cross-version links without partial saves; keep references valid after reordering; show all steps at narrow widths; preserve a published version when editing through a new draft.
 
-The draft editor supports ordered steps, dependencies, timing anchors, planned durations, anchor-start offsets, and ingredient portions. It shows elapsed and remaining time when the anchor duration is known, and flags offsets that exceed a shortened duration. Action type, vessel role, targets, confirmation, publishing, and batch start remain planned.
+The draft editor supports ordered steps, dependencies, timing anchors, planned durations, anchor-start offsets, and ingredient portions. It shows elapsed and remaining time when the anchor duration is known, and flags offsets that exceed a shortened duration. Published versions open read-only and support numbered draft revisions and manual batch planning. Step action types, vessel roles, step targets, step confirmation and batch start remain planned.
 
 ## UI-03: Batch review and tastings
 
@@ -69,6 +69,12 @@ Checks: a custom recipe can be saved; classification is preserved in version/bat
 The publication check reviews the saved revision and lists fields that need attention. Save pending edits before running it. After the check passes, explicit confirmation publishes a read-only version. Open a published version and choose Create draft revision to edit its numbered copy. The original remains read-only.
 
 ## UI-06: Batch setup
+
+From a published version, open Plan a batch to save a name, calendar date, litres and equipment settings for manual measurements. Reopen the same version to see its 50 most recent plans. Saving does not start a session.
+
+For AC-11, choose an ingredient from the published version and enter a planned replacement in its original unit. Show the recipe amount, replacement amount and optional notes together on reopening. Changing or removing a substitution clears ingredient review. Recipe step portions stay unchanged until a separate batch allocation is reviewed.
+
+For AC-04, name the equipment settings on a plan to reuse them across recipes. Preview saved settings before applying. Review steps, ingredients, equipment and volume independently. Changing equipment or volume clears its check. Partial reviews are allowed. Each new plan starts unchecked. Historical plans display the saved equipment text and reviewed items.
 
 Described in the reference; its image was not supplied in the current image set. Review recipe version, equipment, planned date/name/volume, readiness checklist, substitutions, and manual/sensor input choices. Create recipe/equipment snapshots together. Resolve equipment routes and validate required preparation before execution.
 

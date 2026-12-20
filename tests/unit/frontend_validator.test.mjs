@@ -90,3 +90,15 @@ test('malformed syntax fails closed and comments do not produce false violations
   assert.ok(rules({ 'packages/ui/src/bad.css': '.bad {' }).includes('css.syntax'));
   assert.deepEqual(rules({ 'apps/web/src/comments.ts': '// import x from "sqlalchemy";\nconst message="<button style=red>";' }), []);
 });
+
+test('feature ownership permits composition and rejects misplaced definitions and endpoint URLs', () => {
+  const component = 'export function BatchPlanner() { return null; }';
+  const conversion = 'const path = `${endpoint}/${id}/conversion-proposals`;';
+  assert.ok(rules({ 'apps/web/src/features/recipes/BatchPlanner.tsx': component }).includes('layout.feature'));
+  assert.ok(rules({ 'packages/communications/src/recipes.ts': conversion }).includes('layout.feature'));
+  assert.ok(!rules({
+    'apps/web/src/features/batches/BatchPlanner.tsx': component,
+    'apps/web/src/features/recipes/RecipeLibrary.tsx': "import { BatchPlanner } from '../batches/BatchPlanner';",
+    'packages/communications/src/conversions.ts': conversion,
+  }).includes('layout.feature'));
+});

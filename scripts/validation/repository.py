@@ -14,7 +14,7 @@ import sys
 from urllib.parse import unquote
 
 RULES = {
-    'layout.owner', 'layout.source', 'layout.test', 'layout.contract', 'layout.migration',
+    'layout.owner', 'layout.feature', 'layout.source', 'layout.test', 'layout.contract', 'layout.migration',
     'layout.lock', 'layout.generated', 'security.file', 'security.content', 'security.ignore',
     'python.syntax', 'python.dependency', 'python.dynamic', 'python.configuration',
     'python.ddl', 'manifest.dependencies', 'manifest.exports', 'manifest.cycle', 'manifest.optional-lock',
@@ -99,6 +99,28 @@ def source_files(root):
     return files, digest.hexdigest()
 
 
+def route_findings(path, tree, policy):
+    """Check declared FastAPI paths, allowing the recipe router to compose features."""
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for decorator in node.decorator_list:
+            if not isinstance(decorator, ast.Call) or not isinstance(decorator.func, ast.Attribute):
+                continue
+            if decorator.func.attr not in ('get', 'post', 'put', 'patch', 'delete', 'api_route'):
+                continue
+            route = next((kw.value for kw in decorator.keywords if kw.arg == 'path'), None)
+            if decorator.args:
+                route = decorator.args[0]
+            if not isinstance(route, ast.Constant) or not isinstance(route.value, str):
+                continue
+            for feature in policy['features'].values():
+                if any(f'/{part}/' in f'{route.value}/' for part in feature['routes']):
+                    expected = 'apps/api/brewery_api/' + feature['http']
+                    if path != expected:
+                        yield finding('layout.feature', path, f'Define this route in {expected}.', decorator.lineno)
+
+
 def python_findings(path, content, policy):
     owner = owner_of(path, policy)
     try:
@@ -107,7 +129,7 @@ def python_findings(path, content, policy):
         return [finding('python.syntax', path, 'Python source does not parse.', error.lineno or 1)]
     if owner not in policy['owners'] or owner in ('tests', 'scripts', 'infrastructure'):
         return []
-    results = []
+    results = list(route_findings(path, tree, policy)) if owner == 'api' else []
     known = policy['python_modules']
     aliases = {}
     for node in ast.walk(tree):

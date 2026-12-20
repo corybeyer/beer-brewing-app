@@ -104,11 +104,11 @@ def main():
             deployment.command('build', '-t', tags['publication-app'], '-', input=(
                 f'FROM {tags["app"]}\nUSER root\n'
                 'RUN python -c "from pathlib import Path; import brewery_database.connection as c; '
-                'p=Path(c.__file__); p.write_text(p.read_text().replace(\'0008_recipe_revisions\', \'0007_recipe_publication\'))"\n'
+                'p=Path(c.__file__); p.write_text(p.read_text().replace(\'0011_batch_substitutions\', \'0007_recipe_publication\'))"\n'
                 'USER brewery\n').encode())
             deployment.command('build', '-t', tags['publication-operator'], '-', input=(
                 f'FROM {tags["operator"]}\nUSER root\n'
-                'RUN rm /srv/brewery/packages/database/migrations/versions/0008_recipe_revisions.py\n'
+                'RUN rm /srv/brewery/packages/database/migrations/versions/0008_recipe_revisions.py /srv/brewery/packages/database/migrations/versions/0009_batch_plans.py /srv/brewery/packages/database/migrations/versions/0010_batch_review.py /srv/brewery/packages/database/migrations/versions/0011_batch_substitutions.py\n'
                 'USER brewery\n').encode())
             deployment.command('build', '-t', tags['broken-publication'], '-', input=(
                 f'FROM {tags["publication-app"]}\nENV WEB_ASSETS_DIRECTORY=/nonexistent\n').encode())
@@ -363,7 +363,7 @@ def main():
                 pass
             else:
                 raise RuntimeError('Broken recipe revisions candidate unexpectedly deployed')
-            assert deployment.revision() == '0008_recipe_revisions'
+            assert deployment.revision() == '0011_batch_substitutions'
             assert not (root / 'state.json').exists()
             with urlopen('http://127.0.0.1:' + port + '/health', timeout=5) as response:
                 assert response.status == 200
@@ -374,7 +374,12 @@ def main():
                 'from brewery_database.recipe_revisions import PostgresRecipeRevisionStore; '
                 'engine=create_database_engine(database_url()); '
                 'copied, created=PostgresRecipeRevisionStore(engine).create("publication-version", uuid4()); '
-                'assert created and copied.version_number == 2; engine.dispose()')
+                'assert created and copied.version_number == 2; '
+                'from brewery_database.batch_plans import PostgresBatchPlans; from datetime import date; '
+                'PostgresBatchPlans(engine).save("publication-version", dict(creation_id=uuid4(), name="Ale", '
+                'planned_date=date(2027,1,1), equipment="Cooler", volume_ml=19000, '
+                'profile_name="Garage", review=["equipment"], '
+                'substitutions=[dict(ingredient_id="malt", name="Pale malt", quantity="4", notes="Local")])); engine.dispose()')
             backup = deployment.backup()
             try:
                 deployment.deploy_images(tags['publication-app'], tags['publication-operator'])
@@ -424,6 +429,9 @@ def main():
                 raise RuntimeError('Legacy application did not replace the UI')
             deployment.deploy_images(tags['app'], tags['operator'])
             assert deployment.sql("SELECT status FROM recipe_version WHERE id = 'publication-version'") == 'published'
+            assert deployment.sql("SELECT equipment FROM batch_plan WHERE version_id = 'publication-version' "
+                                  "AND profile_name = 'Garage' AND review = ARRAY['equipment'] "
+                                  "AND substitutions->0->>'name' = 'Pale malt'") == 'Cooler'
             assert deployment.sql("SELECT parent_version_id FROM recipe_version_lineage WHERE recipe_id = 'publication-recipe'") == 'publication-version'
             assert deployment.sql("SELECT duration_seconds FROM recipe_step WHERE version_id = 'proposal-version'") == '3600'
             assert deployment.sql('SELECT note FROM rollout_fixture') == 'retained through rollout and restore'

@@ -18,6 +18,8 @@
 | [ADR-0014](0014-conversion-proposal-retention.md) | Proposed | Transactional append-only proposal documents, revision locking, and guarded rollout |
 | [ADR-0015](0015-grain-match-ranking.md) | Proposed | Explainable grain matches, labeled variations, and exact selected-blend sizing |
 | [ADR-0016](0016-recipe-publication-check.md) | Proposed | Revision-bound completeness checks before recipe publication |
+| [ADR-0017](0017-manual-batch-plans.md) | Proposed | Manual batch plans tied to a published version |
+| [ADR-0018](0018-feature-ownership.md) | Proposed | Feature ownership within the existing workspace packages |
 
 See [open decisions](../../plan/open-decisions.md) for outstanding choices. Preserve existing statuses until a decision is explicitly accepted; the prototype's implementation is not automatic approval of its architecture.
 

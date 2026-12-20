@@ -28,3 +28,19 @@ Tests are grouped into `tests/unit`, `tests/integration`, `tests/contract`, `tes
 ADRs live under `docs/architecture/decisions`; network/data-flow diagrams have separate folders. Brewery equipment, drawings, and build plans belong under `docs/brewery`. New documentation starts at [the knowledge base](../README.md).
 
 Root `app.py` and `Dockerfile` are temporary production compatibility entrypoints. Root `compose.yaml` is development-only. They preserve the current health service and deployment while new application serving is reviewed and validated separately.
+
+## Feature map
+
+[ADR-0005](../architecture/decisions/0005-workspace-boundaries.md) defines the package boundaries. [Proposed ADR-0018](../architecture/decisions/0018-feature-ownership.md) describes ownership within them.
+
+| Workflow | Web folder under `apps/web/src/features/` | HTTP module under `apps/api/brewery_api/` | Browser export | Contract |
+| --- | --- | --- | --- | --- |
+| Recipes and revisions | `recipes/` | `recipe_http.py` | `@brewery/communications/recipes` | [Recipes v1](../../packages/communications/contracts/recipes/v1/README.md) |
+| Batch planning | `batches/` | `batch_http.py` | `@brewery/communications/batches` | [Batches v1](../../packages/communications/contracts/batches/v1/README.md) |
+| Grain conversions | `conversions/` | `conversion_http.py` | `@brewery/communications/conversions` | [Conversions v1](../../packages/communications/contracts/conversions/v1/README.md) |
+
+The recipe library opens the batch planner and conversion picker. Common editor layout lives in `apps/web/src/app/App.css`. Keep reusable controls in `packages/ui`. HTTP modules share `recipe_boundary.py` and `recipe_models.py`. Browser clients share the internal `recipeTransport.ts` request helper. The v1 prefix remains `/api/v1/recipe-drafts`.
+
+Group browser scenarios by workflow under `tests/e2e` and share the mock server in `recipeFixture.ts`. Integration tests share `tests/fixtures/recipe_http.py`. Use `tests/unit` for pure rules and `tests/contract` to compare the documented schemas with API models.
+
+The [validator policy](../../scripts/validation/policy.json) lists feature components and endpoint segments that must stay with their owners. Update the map and positive and negative fixtures when extending these checks. Keep [current status](../plan/status.md) concise and move dated evidence to [project history](../plan/status.md#project-history).

@@ -5,7 +5,7 @@ from decimal import Decimal, InvalidOperation, localcontext
 from fractions import Fraction
 from typing import Protocol
 
-from .extract_conversion import ConversionInputError, ConversionResult, FermentableYield, Mass, convert_fermentable
+from .extract_conversion import ComparisonPoint, ConversionInputError, ConversionResult, FermentableYield, Mass, convert_fermentable
 from .fermentable_catalogue import CatalogRevision, validate_catalog_revision
 from .recipe_plan import Addition, Ingredient, PlanIssue, RecipePlan, Step
 from .recipes import RecipeDraft, StoredDraft, validate_draft
@@ -58,6 +58,25 @@ class ConversionProposalStore(Protocol):
     def load(self, proposal_id: str) -> ConversionProposal | None: ...
 
     def apply(self, proposal_id: str, expected_revision: int) -> StoredDraft: ...
+
+
+def resolve_grain_yield(profile: CatalogRevision | None, supplied: Decimal | None, recovery: Decimal,
+                        comparison_point: ComparisonPoint, provenance: str) -> FermentableYield:
+    """Prefer recorded potential and retain evidence for a manual value."""
+    if profile is None or profile.kind != 'grain':
+        raise InvalidConversionProposal((PlanIssue('invalid_target', 'target_revision_id',
+            'Choose a grain profile from the catalogue.'),))
+    potential = profile.potential_ppg
+    if potential is None:
+        if supplied is None:
+            raise InvalidConversionProposal((PlanIssue('missing_target_potential', 'target_potential_ppg',
+                'Enter an explicit target potential for this profile.'),))
+        potential = supplied
+        provenance = f'{provenance}; manually supplied potential for {profile.name}'
+    elif supplied is not None and supplied != potential:
+        raise InvalidConversionProposal((PlanIssue('potential_mismatch', 'target_potential_ppg',
+            'Use the potential recorded in this catalogue revision.'),))
+    return FermentableYield(potential, recovery, comparison_point, provenance)
 
 
 def propose_single_grain_substitution(

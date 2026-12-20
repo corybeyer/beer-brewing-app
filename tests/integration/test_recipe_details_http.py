@@ -2,7 +2,7 @@
 from decimal import Decimal
 
 from brewery_database.recipes import PostgresRecipeDraftStore
-from tests.integration.test_recipe_http import PATH, RecipeHTTPTestCase
+from tests.fixtures.recipe_http import PATH, RecipeHTTPTestCase
 
 
 class RecipeDetailsHTTPTests(RecipeHTTPTestCase):

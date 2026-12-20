@@ -86,9 +86,15 @@ Check the matching readiness revision and a verified backup after deployment. A 
 
 Migration `0008_recipe_revisions` adds immutable parent links for new numbered drafts. The guarded updater accepts the publication operations hash `6406b740a5c64c188c7313ba913d65481189a24269b8a67f8623ab5e2c5b3b88`. After CI and review, install operations from the exact reviewed commit and verify the installed hash and receipt before merging. The development downgrade refuses when parent links exist.
 
+Migration `0009_batch_plans` adds saved manual plans. Verify the pre-upgrade backup and the reviewed operations hash before rollout. Downgrade refuses when plans exist. Preserve the database for forward repair or rehearse a restore to an isolated database before any reviewed recovery.
+
+Migration `0010_batch_review` preserves existing equipment text and marks no planning checks complete on upgrade. Downgrade refuses to remove saved profile names or checks. Verify restored settings and review items before recovery.
+
+Migration `0011_batch_substitutions` leaves older plans without replacements. Verify the restored ingredient reference, quantity text and notes. Downgrade refuses to discard substitutions.
+
 ## Startup and failure behavior
 
-The deployment serializes with backups, permits only matching application/operator pairs through `0008_recipe_revisions`, starts private PostgreSQL 17 on the persistent `brewery-production-postgres` volume, provisions roles, creates a verified pre-migration backup, and runs the explicit migrator. It then checks Docker health, `/health`, `/api/v1/readiness`, and `/` on a temporary loopback candidate before switching service `brewery` on port 8080.
+The deployment serializes with backups, permits only matching application/operator pairs through `0011_batch_substitutions`, starts private PostgreSQL 17 on the persistent `brewery-production-postgres` volume, provisions roles, creates a verified pre-migration backup, and runs the explicit migrator. It then checks Docker health, `/health`, `/api/v1/readiness`, and `/` on a temporary loopback candidate before switching service `brewery` on port 8080.
 
 Each release accepts an empty database, its matching revision, and the explicitly reviewed predecessors in `rollout.py`. The recipe revisions release accepts all prior supported revisions through `0007_recipe_publication`. The deployer rejects reverse transitions, unknown revisions, and mismatched pairs. The post-migration revision must match the application contract.
 

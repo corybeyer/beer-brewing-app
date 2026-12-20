@@ -99,6 +99,23 @@ export function analyze(files, policy) {
       const appSource = owner === 'web' && path.includes('/src/');
       walk(tree, (node) => {
         const line = node.loc?.start.line ?? 1;
+        if (appSource && (node.type === 'FunctionDeclaration' || node.type === 'VariableDeclarator')) {
+          for (const [feature, rule] of Object.entries(policy.features)) {
+            const folder = `apps/web/src/features/${feature}/`;
+            if (rule.components.includes(node.id?.name) && !path.startsWith(folder)) {
+              add('layout.feature', path, `Define ${node.id.name} under ${folder}.`, line);
+            }
+          }
+        }
+        if (owner === 'communications' && (node.type === 'TemplateElement' || node.type === 'StringLiteral')) {
+          const literal = node.type === 'TemplateElement' ? node.value.cooked : node.value;
+          for (const [feature, rule] of Object.entries(policy.features)) {
+            const client = `packages/communications/src/${feature}.ts`;
+            if (path !== client && rule.routes.some(part => `${literal}/`.includes(`/${part}/`))) {
+              add('layout.feature', path, `Define this endpoint in ${client}.`, line);
+            }
+          }
+        }
         if (['web', 'ui', 'design-system'].includes(owner) && path.includes('/src/') && node.type === 'StringLiteral' && /^(#[0-9a-f]{3,8}|(?:rgb|rgba|hsl|hsla|oklch|oklab)\(.*\))$/i.test(node.value)) {
           add('js.literal', path, 'Define palette values in design-system tokens, not component source.', line);
         }

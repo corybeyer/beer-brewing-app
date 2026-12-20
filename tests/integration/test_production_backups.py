@@ -192,6 +192,36 @@ class ProductionBackupTests(PostgreSQLTestCase):
         self.assertEqual(metadata['revision'], SCHEMA_REVISION)
 
 
+    def test_manual_plan_and_published_version_survive_verified_restore(self):
+        from datetime import date
+        from uuid import uuid4
+        from brewery_database.batch_plans import PostgresBatchPlans
+        from brewery_database.recipes import PostgresRecipeDraftStore
+        from tests.fixtures.proposal_support import seed_proposal
+        seed_proposal(self.engine)
+        PostgresRecipeDraftStore(self.engine).publish('v1', 1)
+        PostgresBatchPlans(self.engine).save('v1', dict(creation_id=uuid4(), name='Ale',
+            planned_date=date(2027, 1, 1), volume_ml=18927, equipment='Cooler',
+            profile_name='Garage', review=['equipment'],
+            substitutions=[dict(ingredient_id='hops', name='Cascade', quantity='0.123456789012', notes='Local')]))
+        fingerprint = self.deployment.table_fingerprints
+        restored = []
+
+        def inspect_restore(database='brewery', query=None):
+            if database.startswith('brew_verify_'):
+                restored.append(database)
+                self.assertEqual(self.deployment.sql(
+                    "SELECT b.equipment FROM batch_plan b JOIN recipe_version v ON b.version_id = v.id "
+                    "WHERE v.status = 'published' AND v.id = 'v1' AND b.volume_ml = 18927 "
+                    "AND b.profile_name = 'Garage' AND b.review = ARRAY['equipment'] "
+                    "AND b.substitutions->0->>'quantity' = '0.123456789012' "
+                    "AND b.substitutions->0->>'notes' = 'Local'", database), 'Cooler')
+            return fingerprint(database, query)
+
+        with patch.object(self.deployment, 'table_fingerprints', side_effect=inspect_restore):
+            self.deployment.backup()
+        self.assertEqual(len(restored), 1)
+
     def test_complete_exact_proposal_document_survives_verified_restore(self):
         from brewery_database.proposals import PostgresConversionProposalStore
         from tests.fixtures.proposal_support import seed_proposal

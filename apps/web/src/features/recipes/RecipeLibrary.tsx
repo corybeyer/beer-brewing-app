@@ -1,3 +1,4 @@
+import { BatchPlanner } from '../batches/BatchPlanner';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Badge, Button, Card, CardFooter, EmptyState, InlineNote, PageHeading,
@@ -9,7 +10,7 @@ import {
   type RecipeOverview,
 } from '@brewery/communications/recipes';
 import { IngredientEditor } from './IngredientEditor';
-import { ConversionPicker } from './ConversionPicker';
+import { ConversionPicker } from '../conversions/ConversionPicker';
 import { StepEditor } from './StepEditor';
 import { RecipeDetailsEditor } from './RecipeDetailsEditor';
 import { RecipePublicationCheck } from './RecipePublicationCheck';
@@ -57,7 +58,8 @@ export function RecipeLibrary({ active = true }: { active?: boolean }) {
   const focusRequested = useRef(false);
   const overviewDirty = selected !== null && (name !== (selected.name ?? '') || description !== (selected.description ?? ''));
   const planDirty = ingredientsDirty || stepsDirty || detailsDirty;
-  const planBusy = ingredientsBusy || stepsBusy || detailsBusy;
+  const [planning, setPlanning] = useState(false);
+  const planBusy = planning || ingredientsBusy || stepsBusy || detailsBusy;
   const dirty = overviewDirty || planDirty;
   const published = selected?.status === 'published';
 
@@ -173,7 +175,7 @@ export function RecipeLibrary({ active = true }: { active?: boolean }) {
         onClick={() => choose({ kind: 'create' })}><Icon name="plus" />{busy === 'create' ? 'Creating draft…' : creationId.current ? 'Retry new draft' : 'New recipe'}</Button>} />
 
     {pendingSelection && <Card className="content-card" role="alert"><h2>Keep your unsaved changes?</h2>
-      <p>Your current draft has changes that have not been saved.</p><div className="recipe-actions">
+      <p>Your current draft has changes that have not been saved.</p><div className="editor-actions">
         <Button id="keep-recipe-editing" onClick={() => { setPendingSelection(null); document.getElementById('recipe-name')?.focus(); }}>Keep editing</Button>
         <Button variant="secondary" onClick={() => perform(pendingSelection)}>Discard changes and continue</Button>
       </div></Card>}
@@ -209,7 +211,7 @@ export function RecipeLibrary({ active = true }: { active?: boolean }) {
             <Button variant="secondary" disabled={planBusy || conversionBusy || busy !== null} aria-label={`Open ${draft.name ?? 'untitled draft'}${draft.version_number > 1 ? `, version ${draft.version_number}` : ''}`}
               onClick={() => choose({ kind: 'open', id: draft.version_id })}>{draft.status === 'published' ? 'View version' : selected?.version_id === draft.version_id ? 'Editing this draft' : 'Open draft'}</Button>
           </Card>)}
-          <div className="recipe-actions"><Button variant="secondary" busy={listState === 'loading'} onClick={() => void refresh()}>Refresh drafts</Button>
+          <div className="editor-actions"><Button variant="secondary" busy={listState === 'loading'} onClick={() => void refresh()}>Refresh drafts</Button>
             {nextOffset !== null && <Button variant="secondary" disabled={listState !== 'ready'} onClick={() => void refresh(nextOffset)}>Load more drafts</Button>}</div>
         </div>
         <CardFooter icon="lock">Your brewing records belong on your home network.</CardFooter>
@@ -220,11 +222,13 @@ export function RecipeLibrary({ active = true }: { active?: boolean }) {
           <p className="muted">{published ? 'This published version is read-only.' : 'A name and a little context are enough to start. Incomplete drafts stay drafts.'}</p>
           {published && <Button variant="secondary" busy={busy === 'revise'} disabled={busy !== null || planBusy}
             onClick={revise}>{busy === 'revise' ? 'Creating revision…' : 'Create draft revision'}</Button>}
+          {published && (planning ? <BatchPlanner recipe={selected} onClose={() => setPlanning(false)} /> :
+            <Button disabled={busy !== null || planBusy} onClick={() => setPlanning(true)}>Plan a batch</Button>)}
           {latest && <Card className="content-card" aria-label="Latest saved overview" aria-live="polite"><h3>Latest saved version</h3>
             <p><strong>{latest.name ?? 'Untitled draft'}</strong></p><p>{latest.description ?? 'No description saved.'}</p>
-            <div className="recipe-actions">{latest.status === 'draft' && <Button disabled={planDirty || planBusy || conversionBusy || busy !== null} onClick={() => acceptLatest(true)}>Keep my values</Button>}
+            <div className="editor-actions">{latest.status === 'draft' && <Button disabled={planDirty || planBusy || conversionBusy || busy !== null} onClick={() => acceptLatest(true)}>Keep my values</Button>}
               <Button variant="secondary" disabled={planDirty || planBusy || conversionBusy || busy !== null} onClick={() => acceptLatest(false)}>Use saved values</Button></div></Card>}
-          <form className="recipe-form" onSubmit={(event) => { event.preventDefault(); if (!busy && !planBusy && !conversionBusy && overviewDirty && !planDirty && !conflict) save(); }}>
+          <form className="editor-form" onSubmit={(event) => { event.preventDefault(); if (!busy && !planBusy && !conversionBusy && overviewDirty && !planDirty && !conflict) save(); }}>
             <TextField id="recipe-name" label="Recipe name" hint="Optional · up to 200 characters" maxLength={200}
               value={name} disabled={published || busy !== null} error={fieldError('name')} onChange={(event) => setName(event.target.value)} />
             <TextAreaField label="Description" hint="Your idea, goals, or notes · up to 10,000 characters" maxLength={10000}
