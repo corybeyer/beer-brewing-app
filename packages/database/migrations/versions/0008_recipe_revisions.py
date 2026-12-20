@@ -43,6 +43,20 @@ def upgrade() -> None:
     op.execute("""CREATE TRIGGER recipe_version_lineage_guard
         BEFORE INSERT OR UPDATE OR DELETE ON recipe_version_lineage
         FOR EACH ROW EXECUTE FUNCTION protect_recipe_version_lineage()""")
+    op.execute("""CREATE FUNCTION protect_numbered_recipe_revision() RETURNS trigger
+    LANGUAGE plpgsql AS $$
+    BEGIN
+        IF NEW.version_number IS DISTINCT FROM OLD.version_number AND EXISTS (
+            SELECT 1 FROM recipe_version_lineage WHERE version_id = OLD.id
+        ) THEN
+            RAISE EXCEPTION 'The number of a recipe revision is immutable' USING ERRCODE = '23514';
+        END IF;
+        RETURN NEW;
+    END
+    $$""")
+    op.execute("""CREATE TRIGGER numbered_recipe_revision_guard
+        BEFORE UPDATE OF version_number ON recipe_version
+        FOR EACH ROW EXECUTE FUNCTION protect_numbered_recipe_revision()""")
     application = context.config.attributes.get('application_role')
     if application is not None:
         role = op.get_bind().dialect.identifier_preparer.quote_identifier(application)
@@ -54,6 +68,8 @@ def downgrade() -> None:
     connection.execute(sa.text('LOCK TABLE recipe_version, recipe_version_lineage IN ACCESS EXCLUSIVE MODE'))
     if connection.execute(sa.text('SELECT EXISTS (SELECT 1 FROM recipe_version_lineage)')).scalar_one():
         raise RuntimeError('Recipe version lineage exists. Downgrade requires a reviewed data-preservation plan.')
+    op.execute('DROP TRIGGER numbered_recipe_revision_guard ON recipe_version')
+    op.execute('DROP FUNCTION protect_numbered_recipe_revision()')
     op.execute('DROP TABLE recipe_version_lineage')
     op.execute('DROP FUNCTION protect_recipe_version_lineage()')
     op.execute('ALTER TABLE recipe_version DROP CONSTRAINT recipe_version_recipe_id_key')

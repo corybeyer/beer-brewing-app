@@ -144,6 +144,8 @@ class RecipeHTTPTests(RecipeHTTPTestCase):
                 'WHERE version_id = :version'), {'version': copy_id}).scalar_one(), parent)
         with self.assertRaises(IntegrityError), self.engine.begin() as connection:
             connection.execute(text('DELETE FROM recipe_version_lineage WHERE version_id = :version'), {'version': copy_id})
+        with self.assertRaisesRegex(IntegrityError, 'number of a recipe revision is immutable'), self.engine.begin() as connection:
+            connection.execute(text('UPDATE recipe_version SET version_number = 10 WHERE id = :version'), {'version': copy_id})
         with self.assertRaisesRegex(RuntimeError, 'Recipe version lineage exists'):
             command.downgrade(self.config, '0007_recipe_publication')
 
@@ -156,13 +158,23 @@ class RecipeHTTPTests(RecipeHTTPTestCase):
 
         published_copy = self.client.post(f'{PATH}/{copy_id}/publish', json={'expected_revision': 2})
         self.assertEqual(published_copy.status_code, 200, published_copy.text)
+        barrier = Barrier(2)
+
+        def create_from(source_id):
+            barrier.wait(timeout=5)
+            return self.client.post(f'{PATH}/{source_id}/revisions', json={'creation_id': str(uuid4())})
+
         with ThreadPoolExecutor(max_workers=2) as pool:
-            futures = [pool.submit(self.client.post, f'{PATH}/{source_id}/revisions', json={'creation_id': str(uuid4())})
-                       for source_id in (parent, copy_id)]
+            futures = [pool.submit(create_from, source_id) for source_id in (parent, copy_id)]
             distinct = [future.result(timeout=10) for future in futures]
         for response in distinct:
             self.assertEqual(response.status_code, 201, response.text)
         self.assertEqual(sorted(response.json()['version_number'] for response in distinct), [3, 4])
+        with self.engine.connect() as connection:
+            for source_id, response in zip((parent, copy_id), distinct, strict=True):
+                recorded = connection.execute(text('SELECT parent_version_id FROM recipe_version_lineage '
+                    'WHERE version_id = :version'), {'version': response.json()['version_id']}).scalar_one()
+                self.assertEqual(recorded, source_id)
 
     def test_revision_copy_failure_rolls_back_number_and_lineage(self):
         draft = self.create().json()
