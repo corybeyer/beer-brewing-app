@@ -36,3 +36,8 @@
   .connection .button { align-self: flex-start; }
   .app-footer { align-items: flex-start; flex-direction: column; }
 }
+
+/* Shared editor layout for recipes, conversions and batches. */
+.editor-form { display: grid; gap: var(--space-5); }
+.editor-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.editor-form > * { margin: 0; }

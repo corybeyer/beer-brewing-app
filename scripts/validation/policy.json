@@ -16,6 +16,37 @@
     ".dockerignore",
     ".env.example"
   ],
+  "directory_entries": {
+    "apps/api": ["brewery_api/"],
+    "apps/web": ["src/", ".nvmrc", "component-examples.html", "index.html", "package.json", "playwright.config.ts", "playwright.serving.config.ts", "tsconfig.json", "vite.config.ts"],
+    "apps/web/src": ["api/", "app/", "features/", "component-examples.tsx", "main.tsx"],
+    "apps/web/src/features": ["recipes/", "batches/", "conversions/"],
+    "packages/communications": ["src/", "contracts/", "package.json"],
+    "packages/communications/contracts": ["recipes/", "batches/", "conversions/", "sensors/"],
+    "packages/database": ["migrations/", "src/"],
+    "packages/database/src": ["brewery_database/"],
+    "packages/domain": ["src/"],
+    "packages/domain/src": ["brewery_domain/"],
+    "packages/config": ["src/"],
+    "packages/config/src": ["brewery_config/"],
+    "packages/ui": ["src/", "package.json"],
+    "packages/design-system": ["src/", "package.json"],
+    "infrastructure": ["deployment/", "docker/", "monitoring/", "raspberry-pi/"],
+    "scripts": ["development/", "validation/", "pre_pr.py", "validate_repository.py"],
+    "docs": ["architecture/", "brewery/", "design/", "development/", "images/", "plan/", "references/", "requirements/"]
+  },
+  "features": {
+    "batches": {
+      "components": ["BatchPlanner", "EquipmentProfilePicker", "PlanningChecklist", "SubstitutionEditor", "SavedSubstitutions"],
+      "routes": ["batch-plans", "equipment/profiles"],
+      "http": "batch_http.py"
+    },
+    "conversions": {
+      "components": ["ConversionPicker"],
+      "routes": ["conversion-proposals", "catalogue/grains"],
+      "http": "conversion_http.py"
+    }
+  },
   "owners": {
     "web": {
       "root": "apps/web",

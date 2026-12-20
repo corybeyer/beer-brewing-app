@@ -24,7 +24,7 @@ class PostgreSQLTests(PostgreSQLTestCase):
                                            "recipe_step", "recipe_step_dependency", "recipe_step_addition",
                                            "fermentable_product", "fermentable_revision", "fermentable_flavor",
                                            "fermentable_component", "conversion_proposal", "recipe_details",
-                                           "recipe_tag", "recipe_volume_target"})
+                                           "recipe_tag", "recipe_volume_target", "recipe_version_lineage", "batch_plan"})
         with TestClient(create_app()) as client:
             response = client.get("/api/v1/readiness")
             self.assertEqual(response.status_code, 200)

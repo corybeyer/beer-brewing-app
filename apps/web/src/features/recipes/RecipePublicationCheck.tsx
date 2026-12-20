@@ -43,7 +43,7 @@ export function RecipePublicationCheck({ draft, unsaved, disabled, onReload, onP
     }
   }
 
-  return <Card className="content-card recipe-form" aria-label="Recipe publication check" aria-busy={busy}>
+  return <Card className="content-card editor-form" aria-label="Recipe publication check" aria-busy={busy}>
     <h2>Publication check</h2>
     {unsaved && <p>Save your draft changes before checking.</p>}
     <Button variant="secondary" busy={busy} disabled={disabled || unsaved || busy || error === 'conflict'} onClick={() => void check()}>
@@ -58,9 +58,9 @@ export function RecipePublicationCheck({ draft, unsaved, disabled, onReload, onP
       <p role="status">{result.checks_pass ? 'All draft checks passed.' : 'Complete these draft fields.'}</p>
       {!result.checks_pass && <ul>{result.issues.map((issue, index) =>
         <li key={`${issue.path}-${issue.code}-${index}`}>{issue.message}</li>)}</ul>}
-      {result.checks_pass && (confirm ? <div className="recipe-form">
+      {result.checks_pass && (confirm ? <div className="editor-form">
         <p>Publish version {draft.version_number}? The saved version will become read-only.</p>
-        <div className="recipe-actions">
+        <div className="editor-actions">
           <Button onClick={() => { setConfirm(false); setResult(null); onPublish(); }}>Confirm publication</Button>
           <Button id="cancel-recipe-publication" variant="secondary" onClick={() => {
             focusTarget.current = 'open-recipe-publication';

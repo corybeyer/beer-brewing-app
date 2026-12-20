@@ -19,6 +19,7 @@ CATALOGUE_PREDECESSOR_SHA256 = 'ed1e827d15a6cfebc9a736d26e6aba33ddd3f2d2314a8415
 DETAILS_PREDECESSOR_SHA256 = 'c69a1d68eb579828c23c0ba17aae8ab57989f5a5695d9cf21a55e548b5815f50'
 STEP_TIMING_PREDECESSOR_SHA256 = '37454b2590e3649360c3c4a61d6f92a10672d25d0cf69084502b0bb0874ab97e'
 PUBLICATION_PREDECESSOR_SHA256 = '0de343815a0e76343bc2c4c843499f0eb91650776476e86deecaae5c636aed88'
+REVISIONS_PREDECESSOR_SHA256 = '6406b740a5c64c188c7313ba913d65481189a24269b8a67f8623ab5e2c5b3b88'
 COMPOSE_SHA256 = '55b973731a6e589d8369b5a2877f5edae54f5fdf5a7acd3bbdf1ca53c0e18fc6'
 
 
@@ -86,7 +87,7 @@ def upgrade_operations(host, binaries, source, commit):
         original_hash = hashlib.sha256(original.encode()).hexdigest()
         if original_hash not in (PREDECESSOR_SHA256, RECIPE_PREDECESSOR_SHA256, CATALOGUE_PREDECESSOR_SHA256,
                                  DETAILS_PREDECESSOR_SHA256, STEP_TIMING_PREDECESSOR_SHA256,
-                                 PUBLICATION_PREDECESSOR_SHA256, target_hash):
+                                 PUBLICATION_PREDECESSOR_SHA256, REVISIONS_PREDECESSOR_SHA256, target_hash):
             raise ValueError('Installed operations have an unknown predecessor; stop for administrator review.')
         history = runtime / 'operations-history'
         if not history.exists():

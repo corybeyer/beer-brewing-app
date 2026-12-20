@@ -4,10 +4,10 @@ from decimal import Decimal
 import json
 from uuid import uuid4
 
-from brewery_api.recipe_http import MAX_INGREDIENT_BODY_BYTES
+from brewery_api.recipe_boundary import MAX_INGREDIENT_BODY_BYTES
 from brewery_database.recipes import PostgresRecipeDraftStore
 from brewery_domain.recipe_plan import Addition, Ingredient, Step
-from tests.integration.test_recipe_http import PATH, RecipeHTTPTestCase
+from tests.fixtures.recipe_http import PATH, RecipeHTTPTestCase
 
 
 class RecipeIngredientTests(RecipeHTTPTestCase):

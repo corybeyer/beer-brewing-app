@@ -56,12 +56,12 @@ export function IngredientEditor({ versionId, editRevision, disabled, readOnly, 
     </div>}
     {latest && <Card className="content-card" aria-label="Latest saved ingredients"><h3>Latest saved ingredients</h3>
       {latest.ingredients.length === 0 ? <p>No ingredients saved.</p> : latest.ingredients.map((row) => <p key={row.id}>{row.name ?? 'Unnamed ingredient'} · {row.quantity ?? 'No quantity'} {row.unit ?? 'No unit'}</p>)}
-      <div className="recipe-actions"><Button disabled={locked} onClick={() => { setSaved(latest); setLatest(null); setConflict(false); setError(null); }}>Keep my ingredient changes</Button>
+      <div className="editor-actions"><Button disabled={locked} onClick={() => { setSaved(latest); setLatest(null); setConflict(false); setError(null); }}>Keep my ingredient changes</Button>
         <Button variant="secondary" disabled={locked} onClick={() => { show(latest); setError(null); }}>Use saved ingredients</Button></div>
     </Card>}
-    <form className="recipe-form" onSubmit={(event) => { event.preventDefault(); if (saved && dirty && !locked && !conflict) void run((signal) => saveIngredients(saved, rows, signal), (value) => { show(value); onSaved(value); setNotice('Ingredients saved.'); }); }}>
+    <form className="editor-form" onSubmit={(event) => { event.preventDefault(); if (saved && dirty && !locked && !conflict) void run((signal) => saveIngredients(saved, rows, signal), (value) => { show(value); onSaved(value); setNotice('Ingredients saved.'); }); }}>
       {saved && rows.length === 0 && <p>No ingredients in this draft yet.</p>}
-      {rows.map((row, index) => <Card className="content-card recipe-form" key={row.id} aria-label={`Ingredient ${index + 1}`}>
+      {rows.map((row, index) => <Card className="content-card editor-form" key={row.id} aria-label={`Ingredient ${index + 1}`}>
         <h3>Ingredient {index + 1}</h3>
         <TextField id={`ingredient-name-${row.id}`} label={`Ingredient ${index + 1} name`} maxLength={200} value={row.name ?? ''} disabled={locked} error={fieldError(index, 'name')} onChange={(event) => update(index, 'name', event.target.value)} />
         <div className="recipe-field"><p><strong>Category</strong></p><SelectField label={`Ingredient ${index + 1} category`} value={row.category ?? ''} disabled={locked} aria-describedby={fieldError(index, 'category') ? `ingredient-category-error-${row.id}` : undefined} aria-invalid={Boolean(fieldError(index, 'category'))} onChange={(event) => update(index, 'category', event.target.value)}>
@@ -75,7 +75,7 @@ export function IngredientEditor({ versionId, editRevision, disabled, readOnly, 
         {fieldError(index, 'unit') && <p id={`ingredient-unit-error-${row.id}`} className="field-error">{fieldError(index, 'unit')}</p>}</div>
         <Button variant="secondary" disabled={locked} onClick={() => { focusId.current = 'add-recipe-ingredient'; setRows((old) => old.filter((_, position) => position !== index)); }}>Remove ingredient {index + 1}</Button>
       </Card>)}
-      <div className="recipe-actions"><Button id="add-recipe-ingredient" variant="secondary" disabled={locked || !saved || rows.length >= 100} onClick={() => {
+      <div className="editor-actions"><Button id="add-recipe-ingredient" variant="secondary" disabled={locked || !saved || rows.length >= 100} onClick={() => {
         const id = newCreationId(); focusId.current = `ingredient-name-${id}`;
         setRows((old) => [...old, { id, name: null, category: null, quantity: null, unit: null }]);
       }}>Add ingredient</Button>

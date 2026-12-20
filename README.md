@@ -58,4 +58,4 @@ npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:5173 for the Recipe Library preview. The separate development API is expected on localhost:8081. Recipe storage is not implemented; service connection failures are shown explicitly. [Frontend development and tests](docs/development/README.md) includes build/browser commands and the repeatable shared-component gallery.
+Open http://127.0.0.1:5173 for the Recipe Library preview. The separate development API is expected on localhost:8081. Recipe and batch plan storage require the API and migrated PostgreSQL database. See [local progress and release checks](docs/plan/status.md#current-work-m3-manual-batch-planning). [Frontend development and tests](docs/development/README.md) includes build/browser commands and the repeatable shared-component gallery.

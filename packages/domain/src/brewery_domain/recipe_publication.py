@@ -1,4 +1,6 @@
 """Review the supported fields in a saved recipe draft before publication."""
+from dataclasses import replace
+
 from .recipe_plan import PlanIssue
 from .recipes import DraftConflict, DraftNotFound, RecipeDraft, RecipeDraftStore, validate_draft
 
@@ -56,3 +58,14 @@ def publication_issues(draft: RecipeDraft) -> tuple[PlanIssue, ...]:
             missing(f'{path}.unit', f'Choose a unit for {label}.')
 
     return tuple(issues)
+
+
+def copy_recipe_version(source: RecipeDraft, version_id: str, version_number: int) -> RecipeDraft:
+    """Keep version-local record IDs and links while assigning the new owner."""
+    plan = source.plan
+    return replace(source, version_number=version_number, plan=replace(plan,
+        version_id=version_id,
+        ingredients=tuple(replace(item, version_id=version_id) for item in plan.ingredients),
+        steps=tuple(replace(item, version_id=version_id) for item in plan.steps),
+        additions=tuple(replace(item, version_id=version_id) for item in plan.additions),
+    ))

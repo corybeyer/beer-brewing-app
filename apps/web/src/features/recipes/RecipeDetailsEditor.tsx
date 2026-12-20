@@ -97,10 +97,10 @@ export function RecipeDetailsEditor({ versionId, editRevision, disabled, readOnl
       <h3>Latest saved details</h3><p>Source: {latest.source || 'Not specified'}</p>
       <p>Tags: {latest.tags.length ? latest.tags.join(', ') : 'None'}</p>
       {latest.volume_targets.length ? latest.volume_targets.map((target) => <p key={target.purpose}>{purposes.find((item) => item.value === target.purpose)?.label}: {target.amount} {target.unit}</p>) : <p>No volume targets.</p>}
-      <div className="recipe-actions"><Button disabled={locked} onClick={() => { setSaved(latest); onSaved(latest); setConflict(false); setLatest(null); setError(null); }}>Keep my detail changes</Button>
+      <div className="editor-actions"><Button disabled={locked} onClick={() => { setSaved(latest); onSaved(latest); setConflict(false); setLatest(null); setError(null); }}>Keep my detail changes</Button>
         <Button variant="secondary" disabled={locked} onClick={() => { show(latest); setError(null); }}>Use saved details</Button></div>
     </Card>}
-    <form className="recipe-form" onSubmit={(event) => {
+    <form className="editor-form" onSubmit={(event) => {
       event.preventDefault();
       if (saved && dirty && !incomplete && !locked && !conflict) void run(
         (signal) => saveRecipeDetails(saved, currentInput, signal),
@@ -155,7 +155,7 @@ export function RecipeDetailsEditor({ versionId, editRevision, disabled, readOnl
         }}>Add volume target</Button>
       </div>
 
-      <div className="recipe-actions">
+      <div className="editor-actions">
         <Button type="submit" busy={busy && dirty} disabled={locked || !saved || !dirty || incomplete || conflict}>{busy ? 'Saving details…' : 'Save details'}</Button>
         {dirty && saved && <Button variant="secondary" disabled={locked} onClick={() => {
           setSource(saved.source ?? ''); setTags(saved.tags.map((tag) => ({ key: newCreationId(), value: tag })));

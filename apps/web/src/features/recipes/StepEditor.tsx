@@ -105,14 +105,14 @@ export function StepEditor({ versionId, editRevision, disabled, readOnly, onDirt
         </p>)}
       </div>)}
       {reviewHasMissingStep && <p>A portion is linked to a step missing from the plan you would keep. Resolve the link in your changes or use the saved plan.</p>}
-      <div className="recipe-actions"><Button disabled={locked || reviewHasMissingStep} onClick={() => {
+      <div className="editor-actions"><Button disabled={locked || reviewHasMissingStep} onClick={() => {
         if (!stepsDirty) setRows(latest.steps);
         if (!portionsDirty) setPortions(portionRows(latest.additions));
         setSaved(latest); setLatest(null); setConflict(false); setError(null);
       }}>{portionsDirty ? stepsDirty ? 'Keep my step and portion changes' : 'Keep my portion changes' : 'Keep my step changes'}</Button>
         <Button variant="secondary" disabled={locked} onClick={() => { show(latest); setError(null); }}>Use saved steps</Button></div>
     </Card>}
-    <form className="recipe-form" onSubmit={(event) => {
+    <form className="editor-form" onSubmit={(event) => {
       event.preventDefault();
       if (saved && dirty && !formLocked && !conflict) {
         void run((signal) => saveSteps(saved, rows, signal, portionsDirty ? additions : undefined), (value) => {
@@ -125,7 +125,7 @@ export function StepEditor({ versionId, editRevision, disabled, readOnly, onDirt
         (candidate.anchor_step_id === row.id || candidate.dependencies.includes(row.id)));
         const timing = row.timing ?? emptyTiming;
         const anchorDuration = rows.find((step) => step.id === row.anchor_step_id)?.timing?.duration_seconds;
-        return <Card className="content-card recipe-form" key={row.id} aria-label={`Step ${index + 1}`}>
+        return <Card className="content-card editor-form" key={row.id} aria-label={`Step ${index + 1}`}>
         <h3>Step {index + 1}</h3>
         <TextField id={`recipe-step-title-${row.id}`} label={`Step ${index + 1} title`} maxLength={200} value={row.title ?? ''} disabled={formLocked} error={fieldError(index, 'title')} onChange={(event) => update(index, { title: event.target.value || null })} />
         <TextAreaField label={`Step ${index + 1} instructions`} hint="Optional · up to 2,000 characters" maxLength={2000} value={row.instructions ?? ''} disabled={formLocked} error={fieldError(index, 'instructions')} onChange={(event) => update(index, { instructions: event.target.value || null })} />
@@ -162,7 +162,7 @@ export function StepEditor({ versionId, editRevision, disabled, readOnly, onDirt
             ? ' · Review the offset because it exceeds the anchor duration.'
             : ` · ${formatSeconds(anchorDuration - timing.offset_seconds)} remaining`)}
         </p>}
-        <div className="recipe-form">
+        <div className="editor-form">
           <h4>Ingredient portions</h4>
           {ingredients.length === 0 && <p className="muted">Save ingredients to assign them to this step.</p>}
           {portions.map((portion, position) => ({ portion, position })).filter(({ portion }) => portion.value.step_id === row.id).map(({ portion, position }, ordinal) => {
@@ -203,14 +203,14 @@ export function StepEditor({ versionId, editRevision, disabled, readOnly, onDirt
               setPortions((current) => [...current, { key, value: { step_id: row.id, ingredient_id: item.id, quantity: null, unit: item.unit } }]);
             }}>Add portion to step {index + 1}</Button>
         </div>
-        <div className="recipe-actions">
+        <div className="editor-actions">
           <Button variant="secondary" disabled={formLocked || index === 0} aria-label={`Move step ${index + 1} up`} onClick={() => setRows((old) => { const next = [...old]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; return next; })}>Move up</Button>
           <Button variant="secondary" disabled={formLocked || index === rows.length - 1} aria-label={`Move step ${index + 1} down`} onClick={() => setRows((old) => { const next = [...old]; [next[index], next[index + 1]] = [next[index + 1], next[index]]; return next; })}>Move down</Button>
           <Button variant="secondary" disabled={formLocked || linked} onClick={() => { focusId.current = 'add-recipe-step'; setRows((old) => old.filter((_, position) => position !== index)); }}>Remove step {index + 1}</Button>
           {linked && <p className="muted small">Remove this step’s dependent links and ingredient additions before deleting it.</p>}
         </div>
       </Card>; })}
-      <div className="recipe-actions"><Button id="add-recipe-step" variant="secondary" disabled={formLocked || !saved || rows.length >= 100} onClick={() => {
+      <div className="editor-actions"><Button id="add-recipe-step" variant="secondary" disabled={formLocked || !saved || rows.length >= 100} onClick={() => {
         const id = newCreationId(); focusId.current = `recipe-step-title-${id}`;
         setRows((old) => [...old, { id, title: null, instructions: null, dependencies: [], anchor_step_id: null, timing: null }]);
       }}>Add step</Button>

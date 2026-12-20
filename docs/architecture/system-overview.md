@@ -34,6 +34,6 @@ flowchart LR
 ```
 
 ## Status
-The brewer installed the UI/API and PostgreSQL foundation from commit `2843c0a1b2eee0892fe63a7809decac0b20b9fe7`; liveness, database readiness, frontend serving, and the enabled/active backup timer were checked on November 7, 2026. See [current evidence](../plan/status.md#pi-adoption-and-first-m2-domain-slice). The diagram remains the target business architecture: recipe persistence is deployed at `2df377693d647aa87ec0b98d5470d78fe93c379c`; brewing API workflows and sensors are not implemented. Whole-host recovery remains unverified.
+The brewer installed the UI/API and PostgreSQL foundation from commit `2843c0a1b2eee0892fe63a7809decac0b20b9fe7`; liveness, database readiness, frontend serving, and the enabled/active backup timer were checked on November 7, 2026. See [current evidence](../plan/history/deployment-history.md#pi-adoption-and-first-m2-domain-slice). The diagram remains the target business architecture: recipe persistence is deployed at `2df377693d647aa87ec0b98d5470d78fe93c379c`; brewing API workflows and sensors are not implemented. Whole-host recovery remains unverified.
 
-The [recipe-schema adoption evidence](../plan/status.md#verified-production-recipe-schema-adoption) records the subsequent operations update, automatic schema rollout, and verified post-migration snapshot backup.
+The [recipe-schema adoption evidence](../plan/history/deployment-history.md#verified-production-recipe-schema-adoption) records the subsequent operations update, automatic schema rollout, and verified post-migration snapshot backup.

@@ -7,7 +7,7 @@ import unittest
 
 from brewery_domain.conversion_proposals import (
     ConversionProposal, IngredientConversion, InvalidConversionProposal, StaleConversionProposal,
-    capture_proposal, propose_single_grain_substitution, require_current_proposal, validate_proposal,
+    capture_proposal, propose_single_grain_substitution, require_current_proposal, resolve_grain_yield, validate_proposal,
 )
 from brewery_domain.extract_conversion import FermentableYield, Mass, convert_fermentable
 from brewery_domain.recipe_plan import Addition, Ingredient, RecipePlan, Step
@@ -45,6 +45,20 @@ class ConversionProposalTests(unittest.TestCase):
 
     def change_conversion(self, value, **fields):
         return replace(value, conversions=(replace(value.conversions[0], **fields),))
+
+    def test_grain_yield_preserves_recorded_potential_and_manual_provenance(self):
+        recorded = grain()
+        manual = replace(recorded, potential_ppg=None)
+        def resolve(profile, supplied=None):
+            return resolve_grain_yield(profile, supplied, D('0.75'), 'kettle', 'Measured')
+        self.assertEqual(resolve(recorded).potential_ppg, recorded.potential_ppg)
+        self.assertEqual(resolve(recorded, recorded.potential_ppg).provenance, 'Measured')
+        self.assertIn(manual.name, resolve(manual, D('35')).provenance)
+        for profile, value, code in [(None, None, 'invalid_target'), (manual, None, 'missing_target_potential'),
+                                     (recorded, D('35'), 'potential_mismatch')]:
+            with self.subTest(code=code), self.assertRaises(InvalidConversionProposal) as error:
+                resolve(profile, value)
+            self.assertEqual(error.exception.issues[0].code, code)
 
     def test_captures_complete_original_proposed_and_exact_evidence_without_writes(self):
         value = proposal()

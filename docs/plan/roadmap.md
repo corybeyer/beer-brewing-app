@@ -20,18 +20,28 @@ Build a representative vertical workflow early. Implement relational constraints
 
 ## Next development task
 
+**M3 · UI-06/UI-02 · AC-11** — Reconcile batch substitutions with scheduled ingredient portions. A replacement can change the total quantity while the published step amounts stay fixed.
+
+1. Show the replacement total, scheduled portions and unallocated amount in the ingredient’s original unit.
+2. Let the brewer review batch-specific portions across steps. Preserve the published recipe and flag any over-allocation before execution.
+3. Keep planned amounts separate from confirmed use. Verify split additions, retries and reopening a batch after a later recipe revision.
+
+Vessel routes and execution readiness remain prerequisites for starting a manual session. See [local progress and release checks](status.md#current-work-m3-manual-batch-planning).
+
+### Delivery history
+
 PR #10 first adopted the recipe draft schema on the Pi. Liveness, schema readiness, frontend serving, the daily backup timer, and a post-migration snapshot backup/restore were verified for that release. Controlled host recovery and whole-host/off-device restoration remain open under D-06/AC-14.
 
 M2 has [recipe-plan validation](../requirements/recipe-plan-validation.md) and local [draft persistence](../architecture/recipe-draft-storage.md), with version-local links, exact quantities, and transactional edits under a shared revision (UI-02/UI-04/UI-05, AC-01/AC-02). PRs #11–#15 added overview and ingredient editing and corrected creation retry and request limits. PRs #14/#16–#19 delivered conversion calculations, catalogue, proposal retention, and matching. PR #21 added the C4 one-grain conversion picker and atomic Apply. PR #22 added ordered step editing. PR #23 merged optional source, tags, and volume targets with migration `0005_recipe_details`. See [current status](status.md) for verification and release evidence.
 
-PR #24 added [ingredient portions on steps](../requirements/recipe-plan-validation.md#ingredient-portions-on-steps), PR #25 added recipe name search, and PR #26 deployed [draft step timing](../requirements/recipe-plan-validation.md#draft-step-timing) to the Pi. PR #27 merged the [publication check](../requirements/recipe-plan-validation.md#publication-check). [PR #28](https://github.com/corybeyer/beer-brewing-app/pull/28) adds explicit publication and read-only versions in migration `0007_recipe_publication`. Its next release steps are CI, review, and verification of the Pi operations update before merge.
+PR #24 added [ingredient portions on steps](../requirements/recipe-plan-validation.md#ingredient-portions-on-steps), PR #25 added recipe name search, and PR #26 deployed [draft step timing](../requirements/recipe-plan-validation.md#draft-step-timing) to the Pi. PR #27 merged the [publication check](../requirements/recipe-plan-validation.md#publication-check). [PR #28](https://github.com/corybeyer/beer-brewing-app/pull/28) merged explicit publication and read-only versions in migration `0007_recipe_publication`.
+
+The local revision flow creates a numbered draft from a published version and records its parent under migration `0008_recipe_revisions` (UI-02/UI-05, AC-03). Manual batch plans retain the original version and equipment notes. UI-06 now supports reusable named equipment settings and a saved planning checklist. Batch plans now retain ingredient substitutions.
 
 ### Remaining M2 work
-
-- Create a numbered draft from a published version, retain its provenance, and verify that older published versions and their data remain intact (UI-02/UI-05, AC-03).
 - Define the remaining ingredient specifications, step action types, vessel roles, targets, and confirmation rules (UI-02/UI-04).
 - Define gravity target purposes and units, BJCP edition and style selection, custom classification, and style filtering (UI-04/UI-05, D-03).
-- Complete end-to-end acceptance for AC-01 through AC-03. AC-03's batch-history evidence depends on the M3 batch snapshot flow.
+- Complete end-to-end acceptance for AC-01 through AC-03. AC-03 has local evidence for saved plans. Verify history through a brew session.
 
 Use the archived prototype to study behavior and acceptance examples. Port one capability at a time into the chosen boundaries rather than replacing root `app.py` or copying the single-file UI wholesale.
 
@@ -47,6 +57,6 @@ Use the archived prototype to study behavior and acceptance examples. Port one c
 
 The [sourced conversion and calculator plan](extract-conversion.md) owns the agreed closest-match-first picker, optional flavor variations, preview/apply behavior, original-record retention, formulas, reference assumptions, and CV-01–CV-12 acceptance checks. It links all brewer-supplied sites and distinguishes product yields and mash/brewhouse recovery rather than copying a universal conversion ratio.
 
-C1 merged in PR #14. C2a [catalogue schema/adapter](../architecture/fermentable-catalogue.md) merged/deployed in PR #16 with verified operations, CI, host adoption, and snapshot restore. The first C2b [pure proposal snapshot contract](../requirements/conversion-proposal-snapshots.md) merged in PR #17; transactional retention is implemented on schema `0004`. The C3 matching core merged in PR #19. The C4 versioned proposal API, picker, and atomic Apply are in development as described in [current status](status.md#current-work-c4-one-grain-conversion-picker-and-apply). Standalone calculators remain later work. This supports M2 ingredient planning and M6 reviewed adaptations; recipe step editing/publication and full AC-01–AC-03 remain outstanding. PR #13's ingredient API/editor passed PR CI #29 and merged at `1a92b533109c3044ad63cb8f52fa161b52593f7f`; PR #15 carries its request-budget review follow-up. No current deployment is inferred from the merge/CI evidence.
+C1 merged in PR #14. C2a [catalogue schema/adapter](../architecture/fermentable-catalogue.md) merged/deployed in PR #16 with verified operations, CI, host adoption, and snapshot restore. The first C2b [pure proposal snapshot contract](../requirements/conversion-proposal-snapshots.md) merged in PR #17; transactional retention is implemented on schema `0004`. The C3 matching core merged in PR #19. PR #21 added the C4 versioned proposal API, picker and atomic Apply. Standalone calculators remain later work. This supports M2 ingredient planning and M6 reviewed adaptations; full AC-01–AC-03 acceptance remains open. PR #13's ingredient API/editor passed PR CI #29 and merged at `1a92b533109c3044ad63cb8f52fa161b52593f7f`; PR #15 carries its request-budget review follow-up. No current deployment is inferred from the merge/CI evidence.
 
-The first C3 [grain-ranking and exact selected-blend sizing domain slice](../requirements/fermentable-matching.md) merged in PR #19. The C4 one-grain picker/API/atomic Apply is in PR #21. C3-ranked options, optional variations, blends, and step adaptation remain separate work.
+The first C3 [grain-ranking and exact selected-blend sizing domain slice](../requirements/fermentable-matching.md) merged in PR #19. C3-ranked options, optional variations, blends, and step adaptation remain separate work.

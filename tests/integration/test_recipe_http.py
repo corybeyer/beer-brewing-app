@@ -1,144 +1,20 @@
-"""The v1 overview API uses real PostgreSQL and preserves the stored plan."""
+"""Recipe API integration against PostgreSQL."""
 from dataclasses import replace
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from uuid import uuid4
 from unittest.mock import patch
-from decimal import Decimal
 
-from alembic import command
 from fastapi.testclient import TestClient
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
 
 from brewery_api.api import create_app
 from brewery_database.recipes import PostgresRecipeDraftStore
-from brewery_database.catalogue import PostgresFermentableCatalog
-from brewery_domain.recipe_plan import Addition, Ingredient, RecipePlan, Step
-from tests.fixtures.postgres_support import PostgreSQLTestCase
-from tests.fixtures.catalogue_support import grain
-
-
-PATH = '/api/v1/recipe-drafts'
-
-
-class RecipeHTTPTestCase(PostgreSQLTestCase):
-    def setUp(self):
-        super().setUp()
-        command.upgrade(self.config, 'head')
-        self.client = TestClient(create_app(), base_url='http://localhost')
-        self.client.__enter__()
-        self.addCleanup(self.client.__exit__, None, None, None)
-
-    def create(self, key=None):
-        return self.client.post(PATH, json={'creation_id': key or str(uuid4())})
+from brewery_domain.recipe_plan import Ingredient, Step
+from tests.fixtures.recipe_http import PATH, RecipeHTTPTestCase
 
 
 class RecipeHTTPTests(RecipeHTTPTestCase):
-    def test_publish_revalidates_atomically_and_freezes_the_saved_version(self):
-        created = self.client.post(PATH, json={'creation_id': str(uuid4())}).json()
-        version = created['version_id']
-        base = f'{PATH}/{version}'
-        initial = self.client.post(base + '/publish', json={'expected_revision': 1})
-        self.assertEqual(initial.status_code, 422, initial.text)
-        self.assertEqual(self.client.get(base).json(), created)
-        store = PostgresRecipeDraftStore(self.engine)
-        original = store.load(version)
-        plan = RecipePlan(version,
-            ingredients=(Ingredient('malt', version, Decimal('4'), 'kg', 'Pale malt', 'grain'),),
-            steps=(Step('mash', version, title='Mash', instructions='Mix crushed grain with hot water.'),))
-        saved = store.save(replace(original.draft, name='Pale ale', plan=plan), 1)
-        details = self.client.patch(base + '/details', json={'expected_revision': 2,
-            'source': 'My brewing notes', 'tags': ['test'], 'volume_targets': []})
-        self.assertEqual(details.status_code, 200, details.text)
-        self.assertEqual(self.client.post(base + '/publish', json={'expected_revision': 2}).status_code, 409)
-        barrier = Barrier(2)
-
-        def publish():
-            barrier.wait(timeout=5)
-            return self.client.post(base + '/publish', json={'expected_revision': 3})
-
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            published = list(pool.map(lambda _: publish(), range(2)))
-        for response in published:
-            self.assertEqual(response.status_code, 200, response.text)
-            self.assertEqual((response.json()['status'], response.json()['edit_revision']), ('published', 4))
-        self.assertEqual(published[0].json(), published[1].json())
-        self.assertEqual(self.client.get(base).json(), published[0].json())
-        self.assertEqual(self.client.get(PATH).json()['items'], [])
-        self.assertEqual(self.client.get(PATH, params={'q': 'ALE', 'include_published': True}).json()['items'],
-                         [published[0].json()])
-        self.assertEqual(self.client.post(PATH, json={'creation_id': created['recipe_id']}).json(), published[0].json())
-
-        for path, fields in (
-            ('overview', {'name': 'Changed', 'description': None}),
-            ('ingredients', {'ingredients': []}),
-            ('steps', {'steps': []}),
-            ('details', {'source': None, 'tags': [], 'volume_targets': []}),
-        ):
-            response = self.client.patch(base + '/' + path, json={'expected_revision': 4, **fields})
-            self.assertEqual(response.status_code, 409, response.text)
-        for statement in (
-            "UPDATE recipe_version SET status = 'draft' WHERE id = :version",
-            "UPDATE recipe_ingredient SET quantity = 5 WHERE version_id = :version",
-            "DELETE FROM recipe_step WHERE version_id = :version",
-            "UPDATE recipe_details SET source = 'Changed' WHERE version_id = :version",
-            "INSERT INTO recipe_tag (version_id, position, tag) VALUES (:version, 2, 'changed')",
-        ):
-            with self.assertRaises(IntegrityError), self.engine.begin() as connection:
-                connection.execute(text(statement), {'version': version})
-        self.assertEqual(store.load(version).draft, saved.draft)
-        self.assertEqual(self.client.get(base + '/details').json()['source'], 'My brewing notes')
-        with self.assertRaisesRegex(RuntimeError, 'Published recipe versions exist'):
-            command.downgrade(self.config, '0006_step_timing')
-        self.assertEqual(self.client.get(base).json(), published[0].json())
-
-    def test_publication_migration_keeps_existing_drafts(self):
-        command.downgrade(self.config, '0006_step_timing')
-        draft = self.create().json()
-        version = draft['version_id']
-        endpoint = f'{PATH}/{version}'
-        store = PostgresRecipeDraftStore(self.engine)
-        original = store.load(version)
-        plan = RecipePlan(version,
-            ingredients=(Ingredient('malt', version, Decimal('4.125'), 'kg', 'Pale malt', 'grain'),),
-            steps=(Step('mash', version, title='Mash', instructions='Mix crushed grain with hot water.',
-                        duration_seconds=3600),))
-        store.save(replace(original.draft, plan=plan, name='Pale ale'), 1)
-        details = self.client.patch(endpoint + '/details', json={'expected_revision': 2,
-            'source': 'Brew notes', 'tags': ['pale'], 'volume_targets': []})
-        self.assertEqual(details.status_code, 200, details.text)
-        saved = store.load(version)
-        overview = self.client.get(endpoint).json()
-        command.upgrade(self.config, 'head')
-        self.assertEqual(self.client.get(endpoint).json(), overview)
-        self.assertEqual(store.load(version), saved)
-        self.assertEqual(self.client.get(endpoint + '/details').json(), details.json())
-
-    def test_publication_check_is_read_only_and_bound_to_the_saved_revision(self):
-        draft = self.create().json()
-        version = draft['version_id']
-        endpoint = f'{PATH}/{version}/publication-check'
-        response = self.client.get(endpoint, params={'expected_revision': 1})
-        self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.headers['cache-control'], 'no-store')
-        self.assertFalse(response.json()['checks_pass'])
-        self.assertEqual([issue['path'] for issue in response.json()['issues']], ['name', 'ingredients', 'steps'])
-        store = PostgresRecipeDraftStore(self.engine)
-        original = store.load(version)
-        plan = RecipePlan(version,
-            ingredients=(Ingredient('malt', version, Decimal('4'), 'kg', 'Pale malt', 'grain'),),
-            steps=(Step('mash', version, title='Mash', instructions='Mix crushed grain with hot water.'),))
-        saved = store.save(replace(original.draft, plan=plan, name='Pale ale'), 1)
-        self.assertEqual(self.client.get(endpoint, params={'expected_revision': 1}).status_code, 409)
-        self.assertEqual(self.client.get(endpoint, params={'expected_revision': 2}).json(),
-            {'version_id': version, 'edit_revision': 2, 'checks_pass': True, 'issues': []})
-        self.assertEqual(store.load(version), saved)
-        overview = self.client.get(f'{PATH}/{version}').json()
-        self.assertEqual((overview['status'], overview['edit_revision']), ('draft', 2))
-        self.assertEqual(self.client.get(endpoint).status_code, 422)
-        self.assertEqual(self.client.get(f'{PATH}/absent/publication-check', params={'expected_revision': 1}).status_code, 404)
-
     def test_name_search_filters_before_paging_and_treats_wildcards_as_text(self):
         for name in ('Dark % Lager', 'Dark _ Lager', 'Pale Ale', None):
             draft = self.create().json()
@@ -157,44 +33,6 @@ class RecipeHTTPTests(RecipeHTTPTestCase):
                              [f'Dark {wildcard} Lager'])
         self.assertEqual(self.client.get(PATH, params={'q': '\x00'}).status_code, 422)
         self.assertEqual(self.client.get(PATH, params={'q': 'x' * 201}).status_code, 422)
-
-    def test_grain_conversion_preview_and_explicit_apply(self):
-        catalogue = PostgresFermentableCatalog(self.engine)
-        self.assertEqual(self.client.get(f'{PATH}/catalogue/grains').json(), [])
-        profile = grain()
-        catalogue.append(profile)
-        listed = self.client.get(f'{PATH}/catalogue/grains')
-        self.assertEqual(listed.status_code, 200)
-        self.assertEqual(listed.json()[0]['revision_id'], profile.revision_id)
-
-        draft = self.create().json()
-        store = PostgresRecipeDraftStore(self.engine)
-        current = store.load(draft['version_id'])
-        plan = RecipePlan(draft['version_id'],
-            (Ingredient('extract', draft['version_id'], Decimal('3'), 'lb', 'Manual extract', 'other'),),
-            (Step('mash', draft['version_id'], title='Review mash'),),
-            (Addition(draft['version_id'], 'mash', 'extract', Decimal('1.5'), 'lb'),))
-        current = store.save(replace(current.draft, plan=plan), current.edit_revision)
-        response = self.client.post(f"{PATH}/{draft['version_id']}/conversion-proposals", json={
-            'expected_revision': current.edit_revision, 'proposal_id': str(uuid4()),
-            'source_ingredient_id': 'extract', 'target_revision_id': profile.revision_id,
-            'source_potential_ppg': '45', 'source_recovery': '1', 'source_provenance': 'Explicit extract assumption',
-            'target_potential_ppg': None, 'target_recovery': '0.75', 'target_provenance': 'Explicit mash recovery',
-            'comparison_point': 'kettle', 'target_unit': 'lb'})
-        self.assertEqual(response.status_code, 201, response.text)
-        preview = response.json()
-        self.assertTrue(preview['target_amount'])
-        self.assertEqual(preview['source_ingredient_id'], 'extract')
-        applied = self.client.post(f"{PATH}/{draft['version_id']}/conversion-proposals/{preview['proposal_id']}/apply",
-                                   json={'expected_revision': current.edit_revision})
-        self.assertEqual(applied.status_code, 200, applied.text)
-        self.assertEqual(applied.json()['edit_revision'], current.edit_revision + 1)
-        saved = store.load(draft['version_id'])
-        self.assertEqual(saved.draft.plan.ingredients[0].id, preview['target_ingredient_id'])
-        self.assertEqual(saved.draft.plan.additions[0].ingredient_id, preview['target_ingredient_id'])
-        replay = self.client.post(f"{PATH}/{draft['version_id']}/conversion-proposals/{preview['proposal_id']}/apply",
-                                  json={'expected_revision': applied.json()['edit_revision']})
-        self.assertEqual(replay.status_code, 409)
 
     def test_idempotent_create_returns_current_draft_after_retry(self):
         key = str(uuid4())

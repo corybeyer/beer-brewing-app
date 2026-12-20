@@ -15,7 +15,8 @@ Start here before planning or implementing a feature. This knowledge base combin
 | Area | Owns |
 | --- | --- |
 | [Requirements](requirements/README.md) | Product behavior, integrity rules, and acceptance scenarios |
-| [Recipe-plan rules](requirements/recipe-plan-validation.md) | First M2 domain slice: version-local references, combined graph validation, and ingredient portions |
+| [Recipe-plan rules](requirements/recipe-plan-validation.md) | Version-local references, ingredient portions, timing and publication |
+| [Manual batch planning](plan/status.md#current-work-m3-manual-batch-planning) | Local M2/M3 progress, verification, release checks and remaining work |
 | [Conversion proposal snapshots](requirements/conversion-proposal-snapshots.md) | Immutable C2b domain inputs, exact evidence, and review-time stale checks |
 | [Conversion proposal retention](architecture/conversion-proposal-storage.md) | Transactional historical documents, save-time revision locking, and guarded migration rollout |
 | [Grain matching and sizing](requirements/fermentable-matching.md) | First C3 domain candidates, provenance-specific composition labels, exact selected-blend sizing, and explicit missing-data review |

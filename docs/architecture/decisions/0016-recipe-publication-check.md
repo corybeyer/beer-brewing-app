@@ -12,10 +12,10 @@ Add a read-only check for the exact saved draft revision. Reuse structural plan 
 
 The API reads the complete plan under the draft store's existing lock and returns issues for the matching revision. A changed revision returns a conflict. The editor prompts the brewer to save unsaved edits before checking. After a conflict, the brewer can reload the saved draft from the check panel and run the check against that revision. The check performs no database writes.
 
-A separate explicit publish action revalidates under the recipe-version row lock, applies the transition and increments the revision atomically. A retry against the original revision returns the same published version. Database triggers protect published metadata and child rows, including recipe details and targets. Published versions remain searchable and readable. Later changes require a new draft. Creating that draft and snapshotting a published version for batch creation are follow-up slices.
+A separate explicit publish action revalidates under the recipe-version row lock, applies the transition and increments the revision atomically. A retry against the original revision returns the same published version. Database triggers protect published metadata and child rows, including recipe details and targets. Published versions remain searchable and readable. Later changes use a new numbered draft. Revision creation copies the selected published plan and recipe details into a new version of the same recipe, stores its immutable parent link, and assigns the next number in a transaction. A creation key makes retries idempotent. Versions keep their own ingredient, step, and portion rows. Historical conversion proposals stay with the version on which they were made. Batch snapshots remain a follow-up slice.
 
 ## Consequences
 
-Brewers can identify draft fields needing attention before the transition is available. A passing check applies to the saved revision and the current rules. D-03 remains open for the final completeness rules and revision lineage.
+Brewers can identify draft fields needing attention before the transition is available. A passing check applies to the saved revision and the current rules. D-03 remains open for the final completeness rules and batch-start contract.
 
 See [requirements](../../requirements/recipe-plan-validation.md#publication-check) and [UI-02/UI-05](../../design/screens.md).

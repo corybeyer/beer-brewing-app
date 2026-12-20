@@ -11,6 +11,37 @@ POLICY = json.loads((ROOT / 'scripts/validation/policy.json').read_text())
 
 
 class RepositoryValidatorTests(unittest.TestCase):
+    def test_approved_subtrees_allow_new_internal_files(self):
+        paths = ['apps/web/src/features/batches/steps/Review.tsx', 'apps/api/brewery_api/batch_http.py',
+                 'packages/domain/src/brewery_domain/plans/review.py', 'docs/plan/history/earlier.md',
+                 'packages/communications/contracts/batches/v2/README.md', 'tests/unit/plans/test_review.py']
+        self.assertEqual(self.rules(dict.fromkeys(paths, '')), set())
+
+    def test_directory_boundary_catches_siblings_loose_files_and_file_folder_swap(self):
+        for path in ['apps/web/src/features/batchs/Review.tsx', 'apps/web/src/features/Review.tsx',
+                     'apps/web/src/main.tsx/extra.ts', 'apps/web/src/features/recipes', 'apps/api/misc/helpers.py',
+                     'packages/database/src/unowned/db.py', 'packages/domain/recipe.py',
+                     'packages/communications/contracts/scratch/notes.md', 'infrastructure/old/test.md',
+                     'scripts/misc/tool.py', 'docs/decisions/notes.md']:
+            with self.subTest(path=path):
+                self.assertIn('layout.directory', self.rules({path: ''}))
+        self.assertIn('layout.test', self.rules({'tests/test_loose.py': ''}))
+
+    def test_directory_policy_rejects_ambiguous_or_unowned_entries(self):
+        for parent, entries in [('apps/api', ['*']), ('apps/api', ['../misc/']), ('apps/api', ['src', 'src/']),
+                                ('unknown', ['src/']), ('docs/../apps', ['src/'])]:
+            policy = copy.deepcopy(POLICY)
+            policy['directory_entries'][parent] = entries
+            with self.subTest(parent=parent, entries=entries), self.assertRaises(ValueError):
+                validate_policy(policy)
+
+    def test_feature_routes_belong_to_their_http_module(self):
+        for name, decorator in [('batch', "router.get('/{version_id}/batch-plans')"),
+                                ('conversion', "api.post(path='/conversion-proposals/{id}/apply')")]:
+            source = f'@{decorator}\nasync def route(): pass'
+            self.assertIn('layout.feature', self.rules({'apps/api/brewery_api/recipe_http.py': source}))
+            self.assertNotIn('layout.feature', self.rules({f'apps/api/brewery_api/{name}_http.py': source}))
+
     def test_optional_native_dependencies_are_locked_for_other_platforms(self):
         packages = {
             'apps/web/node_modules/compiler': {'version': '7.0.2', 'optionalDependencies': {
@@ -102,7 +133,7 @@ class RepositoryValidatorTests(unittest.TestCase):
     def test_archive_is_reference_only_and_document_links_are_checked(self):
         self.assertNotIn('layout.source', self.rules({'docs/references/source.py': 'import fastapi'}))
         self.assertIn('docs.link', self.rules({'docs/development/tool.md': '[Missing](gone.md)'}))
-        self.assertEqual(self.rules({'docs/a.md': '[B](b.md#section)', 'docs/b.md': '# Section'}), set())
+        self.assertEqual(self.rules({'docs/requirements/a.md': '[B](b.md#section)', 'docs/requirements/b.md': '# Section'}), set())
 
     def test_exception_requires_exact_path_reason_and_accepted_adr(self):
         path = 'apps/api/brewery_api/exception.py'

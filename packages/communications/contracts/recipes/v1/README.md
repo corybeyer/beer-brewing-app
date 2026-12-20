@@ -1,6 +1,8 @@
-# Recipe and conversion HTTP contract v1
+# Recipe HTTP contract v1
 
-M2/UI-02/UI-04/UI-05 under [proposed ADR-0011](../../../../../docs/architecture/decisions/0011-manual-recipe-overview.md). Recipe versions can be draft or published. The interface supports publication and read-only access to published versions. Batch start and new revisions remain separate. Generated model schemas in this directory are tested against the implemented transport models. OpenAPI is served at `/api/v1/openapi.json`.
+Related operations share these URLs and error conventions. See [grain conversions](../../conversions/v1/README.md) and [batch planning](../../batches/v1/README.md).
+
+M2/UI-02/UI-04/UI-05 under [proposed ADR-0011](../../../../../docs/architecture/decisions/0011-manual-recipe-overview.md). Recipe versions can be draft or published. The interface supports publication and read-only access to published versions. Batch start remains separate. Generated model schemas in this directory are tested against the implemented transport models. OpenAPI is served at `/api/v1/openapi.json`.
 
 | Method and path | Request / response |
 | --- | --- |
@@ -8,6 +10,7 @@ M2/UI-02/UI-04/UI-05 under [proposed ADR-0011](../../../../../docs/architecture/
 | POST `/api/v1/recipe-drafts` | `create-draft.schema.json`: creation_id is UUID v4. First request creates an empty numbered version and returns 201 overview; repeated key returns 200 current overview without overwriting it. Simultaneous retries create one draft. |
 | GET `/api/v1/recipe-drafts/{version_id}/publication-check?expected_revision=1` | `publication-check.schema.json`: saved version ID, revision, check result, and field issues. Mismatched revision returns 409. The check leaves the draft unchanged. |
 | POST `/api/v1/recipe-drafts/{version_id}/publish` | `publish-recipe.schema.json`: expected revision. Rechecks completeness and makes the version read-only in one transaction. Returns the published overview. Repeating the successful request returns the same published overview. |
+| POST `/api/v1/recipe-drafts/{version_id}/revisions` | `create-draft.schema.json` with a UUID v4. Copies the published source into the next numbered draft of the same recipe and retains the parent link. Returns 201 for a new draft and 200 with the current overview on retry. A draft source returns 409. |
 | GET `/api/v1/recipe-drafts/{version_id}` | `overview.schema.json`; 404 if absent. Version IDs are path segments of 1–128 characters; HTTP-created IDs are UUID strings. |
 | PATCH `/api/v1/recipe-drafts/{version_id}/overview` | `update-overview.schema.json`: expected_revision, name, and description are all required. Explicit null clears an optional field. Only these two text fields change; complete ingredient/step data stays intact. Returns the saved overview with edit_revision incremented once. |
 | GET `/api/v1/recipe-drafts/{version_id}/steps` | `steps.schema.json`: version ID, shared edit revision, ordered steps and additions, and saved ingredients from one snapshot. |
@@ -36,20 +39,6 @@ Each row has a stable id plus required nullable name, category, quantity, and un
 Categories and units follow the [draft catalogue](../../../../../docs/requirements/recipe-plan-validation.md). No automatic conversions occur. The selected path supplies version ownership; extra per-row version_id fields are rejected. IDs need only be unique within a version. Keep IDs when editing so existing addition references remain valid. Removing a referenced ingredient, reducing an amount below allocated portions, or changing to a mismatched addition unit fails with field-specific issues and saves nothing. Metadata, steps, dependencies, and additions remain intact.
 
 The edit revision is shared with overview and all future plan writes. A stale overview or ingredient save returns 409, even when the other writer edited a different section. The UI retains rows on failure and requires explicit review of the latest saved ingredients before retrying a conflict. An ingredient save cannot silently advance a stale overview's revision; only a save from the exact current overview revision can advance its revision locally.
-
-## Grain conversion preview and Apply
-
-The same interface supports the one-to-one C1 conversion slice described in [extract conversion](../../../../../docs/plan/extract-conversion.md) and [proposal snapshots](../../../../../docs/requirements/conversion-proposal-snapshots.md). All endpoints inherit the local host/origin boundary, `no-store` responses, 32 KiB body cap, and error codes above.
-
-| Method and path | Request / response |
-| --- | --- |
-| GET `/api/v1/recipe-drafts/catalogue/grains` | Ordered list of immutable grain revisions with source label/date, potential status, and flavor notes. An empty list means no profiles are available. |
-| POST `/api/v1/recipe-drafts/{version_id}/conversion-proposals` | `create-conversion.schema.json`; expected_revision plus source/target IDs and explicit potential/recovery/provenance/comparison point. Stores an immutable preview and returns `conversion-preview.schema.json` with exact rational result and rounded display amount. |
-| GET `/api/v1/recipe-drafts/{version_id}/conversion-proposals/{proposal_id}` | Reloads a retained preview after an uncertain browser request; the proposal must belong to this version. |
-| POST `/api/v1/recipe-drafts/{version_id}/conversion-proposals/{proposal_id}/apply` | `apply-conversion.schema.json`; rechecks the original revision and atomically replaces the complete validated plan. Returns the incremented overview. A second or stale Apply returns 409. |
-
-The target mass display is rounded to 0.001 of the chosen unit; the exact rational amount remains in the retained proposal. The response asks the brewer to verify scale precision. Apply is a distinct user action. This estimates equal gravity contribution at the selected comparison point; it does not establish equal flavor, mash feasibility, or recipe readiness. Blend proposals and mash-step adaptation are outside this snapshot format.
-The edit revision is shared by overview, ingredient, step, details, and conversion writes. A stale save returns 409, even when the other writer edited a different section. The UI retains values on failure and requires explicit review of the latest saved section before retrying a conflict. A section save cannot silently advance a stale overview's revision; only a save from the exact current overview revision can advance it locally.
 
 ## Manual step editing
 
