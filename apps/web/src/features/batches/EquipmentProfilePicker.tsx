@@ -1,3 +1,4 @@
+import { LayoutSummary } from './EquipmentLayout';
 import { useEffect, useState } from 'react';
 import { Button, Card, SelectField } from '@brewery/ui';
 import { equipmentProfiles, type EquipmentProfile } from '@brewery/communications/batches';
@@ -31,6 +32,8 @@ export function EquipmentProfilePicker({ disabled, apply }: { disabled: boolean;
     </SelectField>
     {choice && <Card className="content-card">
       <p>{choice.equipment}</p>
+      {choice.layout && <LayoutSummary layout={choice.layout} />}
+      <p>Applying this profile replaces vessels and connections and clears step transfers.</p>
       <Button disabled={disabled} variant="secondary" onClick={() => { apply(choice); setSelected(''); }}>Use these settings</Button>
     </Card>}
   </>;

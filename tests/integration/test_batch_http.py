@@ -31,7 +31,7 @@ class BatchHTTPTests(RecipeHTTPTestCase):
             self.assertEqual(self.client.post(url, json={**setup, **invalid}).status_code, 422)
         saved = self.client.post(url, json=setup)
         self.assertEqual(saved.status_code, 201, saved.text)
-        self.assertEqual(saved.json(), dict(setup, version_id=version, review=[], profile_name=None, substitutions=[]))
+        self.assertEqual(saved.json(), dict(setup, version_id=version, review=[], profile_name=None, substitutions=[], preparation=None))
         self.assertEqual(self.client.post(url, json=setup).status_code, 200)
         self.assertEqual(self.client.post(url, json=dict(setup, volume_ml=10000)).status_code, 409)
         child = self.client.post(base + '/revisions', json={'creation_id': str(uuid4())}).json()['version_id']
@@ -107,7 +107,7 @@ class BatchHTTPTests(RecipeHTTPTestCase):
             changed = dict(setup, creation_id=str(uuid4()), equipment='Kettle', review=[])
             self.assertEqual(self.client.post(plans, json=changed).status_code, 201)
         self.assertEqual(self.client.get(profiles).json(), [
-            {'profile_name': 'Garage', 'equipment': 'Kettle'}, {'profile_name': 'Garage', 'equipment': 'Cooler'}])
+            {'layout': None, 'profile_name': 'Garage', 'equipment': 'Kettle'}, {'layout': None, 'profile_name': 'Garage', 'equipment': 'Cooler'}])
         self.assertEqual(self.client.get(plans).json()[-2:], [first.json(), original])
         with self.assertRaisesRegex(RuntimeError, 'Saved batch reviews'):
             command.downgrade(self.config, '0009_batch_plans')

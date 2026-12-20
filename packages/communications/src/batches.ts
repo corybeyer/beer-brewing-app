@@ -1,8 +1,12 @@
+import {
+  validPreparation, validLayout, validReplacementQuantity, samePreparation, type Preparation, type Layout,
+} from './batchPreparation';
+export * from './batchPreparation';
 import { endpoint, object, request, RecipeRequestError } from './recipeTransport';
 
 export const reviewItems = ['recipe', 'ingredients', 'equipment', 'volume'] as const;
 export type ReviewItem = typeof reviewItems[number];
-export interface EquipmentProfile { profile_name: string; equipment: string }
+export interface EquipmentProfile { layout: Layout | null; profile_name: string; equipment: string }
 
 function validProfileLabel(value: unknown): value is string {
   return typeof value === 'string' && !!value.trim() && value.length <= 80;
@@ -11,7 +15,7 @@ function validProfileLabel(value: unknown): value is string {
 export async function equipmentProfiles(signal: AbortSignal): Promise<EquipmentProfile[]> {
   const rows = await request(`${endpoint}/equipment/profiles`, signal);
   if (!Array.isArray(rows) || rows.length > 50 || !rows.every(row => object(row) &&
-      validProfileLabel(row.profile_name) && typeof row.equipment === 'string' &&
+      (row.layout === null || validLayout(row.layout)) && validProfileLabel(row.profile_name) && typeof row.equipment === 'string' &&
       !!row.equipment.trim() && row.equipment.length <= 1000)) {
     throw new RecipeRequestError('invalid_response', 'Could not verify equipment profiles.');
   }
@@ -19,10 +23,6 @@ export async function equipmentProfiles(signal: AbortSignal): Promise<EquipmentP
 }
 
 export interface BatchSubstitution { ingredient_id: string; name: string; quantity: string; notes: string }
-
-export function validReplacementQuantity(value: string): boolean {
-  return /^(0|[1-9][0-9]{0,11})(\.[0-9]{1,12})?$/.test(value) && /[1-9]/.test(value);
-}
 
 function validSubstitutions(rows: unknown): rows is BatchSubstitution[] {
   return Array.isArray(rows) && rows.length <= 100 && rows.every(row => object(row) &&
@@ -34,6 +34,7 @@ function validSubstitutions(rows: unknown): rows is BatchSubstitution[] {
 }
 
 export interface BatchSetup {
+  preparation: Preparation | null;
   substitutions: BatchSubstitution[];
   profile_name: string | null; review: ReviewItem[];
   creation_id: string; name: string; planned_date: string; equipment: string; volume_ml: number;
@@ -41,7 +42,7 @@ export interface BatchSetup {
 export interface BatchPlan extends BatchSetup { version_id: string }
 
 function batchPlan(value: unknown, version: string): BatchPlan {
-  if (!object(value) || value.version_id !== version || !validSubstitutions(value.substitutions) ||
+  if (!object(value) || value.version_id !== version || (value.preparation !== null && !validPreparation(value.preparation)) || !validSubstitutions(value.substitutions) ||
       (value.profile_name !== null && !validProfileLabel(value.profile_name)) ||
       !Array.isArray(value.review) || !value.review.every(item => reviewItems.includes(item)) ||
       new Set(value.review).size !== value.review.length || typeof value.creation_id !== 'string' ||
@@ -53,7 +54,7 @@ function batchPlan(value: unknown, version: string): BatchPlan {
       typeof value.volume_ml !== 'number' || !Number.isInteger(value.volume_ml) || value.volume_ml < 1 || value.volume_ml > 2147483647) {
     throw new RecipeRequestError('invalid_response', 'Could not verify the saved batch plan.');
   }
-  return { substitutions: value.substitutions, version_id: version, creation_id: value.creation_id, name: value.name, equipment: value.equipment,
+  return { preparation: value.preparation, substitutions: value.substitutions, version_id: version, creation_id: value.creation_id, name: value.name, equipment: value.equipment,
     volume_ml: value.volume_ml, planned_date: value.planned_date, profile_name: value.profile_name, review: value.review };
 }
 
@@ -67,12 +68,22 @@ export async function recentBatchPlans(version: string, signal: AbortSignal): Pr
 
 export async function saveBatchPlan(version: string, setup: BatchSetup, signal: AbortSignal): Promise<BatchPlan> {
   const plan = batchPlan(await request(plansPath(version), signal, 'POST', setup), version);
-  const { review, substitutions, ...fields } = setup;
-  if (Object.entries(fields).some(([key, value]) => plan[key as keyof typeof fields] !== value) ||
+  const { review, substitutions, preparation, ...fields } = setup;
+  if (!samePreparation(preparation, plan.preparation) || Object.entries(fields).some(([key, value]) => plan[key as keyof typeof fields] !== value) ||
       review.join() !== plan.review.join() || substitutions.length !== plan.substitutions.length ||
       substitutions.some((row, index) => Object.entries(row).some(([field, value]) =>
         plan.substitutions[index][field as keyof BatchSubstitution] !== value))) {
     throw new RecipeRequestError('invalid_response', 'The saved batch did not match this request.');
   }
   return plan;
+}
+
+export async function checkBatchPlan(version: string, setup: BatchSetup, signal: AbortSignal): Promise<string[]> {
+  const result = await request(`${plansPath(version)}/check`, signal, 'POST', setup);
+  if (!object(result) || result.version_id !== version || result.creation_id !== setup.creation_id ||
+      !Array.isArray(result.blockers) || !result.blockers.every(message => typeof message === 'string' && message.trim()) ||
+      result.ready !== (result.blockers.length === 0)) {
+    throw new RecipeRequestError('invalid_response', 'Could not verify readiness. Check this plan again.');
+  }
+  return result.blockers;
 }

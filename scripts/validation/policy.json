@@ -37,7 +37,7 @@
   },
   "features": {
     "batches": {
-      "components": ["BatchPlanner", "EquipmentProfilePicker", "PlanningChecklist", "SubstitutionEditor", "SavedSubstitutions"],
+      "components": ["BatchPlanner", "BatchPortions", "EquipmentLayout", "LayoutSummary", "SavedPreparation", "EquipmentProfilePicker", "PlanningChecklist", "SubstitutionEditor", "SavedSubstitutions"],
       "routes": ["batch-plans", "equipment/profiles"],
       "http": "batch_http.py"
     },

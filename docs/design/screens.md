@@ -72,11 +72,11 @@ The publication check reviews the saved revision and lists fields that need atte
 
 From a published version, open Plan a batch to save a name, calendar date, litres and equipment settings for manual measurements. Reopen the same version to see its 50 most recent plans. Saving does not start a session.
 
-For AC-11, choose an ingredient from the published version and enter a planned replacement in its original unit. Show the recipe amount, replacement amount and optional notes together on reopening. Changing or removing a substitution clears ingredient review. Recipe step portions stay unchanged until a separate batch allocation is reviewed.
+For AC-11, choose an ingredient from the published version and enter a planned replacement in its original unit. Show the recipe amount, replacement amount and optional notes together on reopening. Changing or removing a substitution clears ingredient review. Edit batch portions in the original unit. Show scheduled, remaining and excess amounts. Copying a saved plan preserves the original.
 
 For AC-04, name the equipment settings on a plan to reuse them across recipes. Preview saved settings before applying. Review steps, ingredients, equipment and volume independently. Changing equipment or volume clears its check. Partial reviews are allowed. Each new plan starts unchecked. Historical plans display the saved equipment text and reviewed items.
 
-Described in the reference; its image was not supplied in the current image set. Review recipe version, equipment, planned date/name/volume, readiness checklist, substitutions, and manual/sensor input choices. Create recipe/equipment snapshots together. Resolve equipment routes and validate required preparation before execution.
+Choose manual or sensor input per vessel, enter capacity, connect vessels and assign transfer volumes to recipe steps. Reusing a profile copies the layout. Transfers belong to the batch. Check readiness again after changes. Sensor selections block readiness while integration is unavailable.
 
 Checks: later profile or recipe edits leave the batch intact; substitutions retain original versus actual ingredient data; manual-only setup works without sensor credentials; entering the session does not claim that heating or a transfer occurred.
 

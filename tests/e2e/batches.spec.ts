@@ -7,11 +7,12 @@ test('manual batch setup recovers a lost save and reopens the published plan', a
   api.drafts.set(id, { recipe_id: 'batch-recipe', version_id: id, version_number: 1,
     name: 'Pale ale', description: null, edit_revision: 4, status: 'published' });
   api.ingredients.set(id, [{ id: 'hops', name: 'Centennial', category: 'hops', quantity: '1', unit: 'oz' }]);
+  api.steps.set(id, [{ id: 'boil', title: 'Boil', instructions: 'Boil', dependencies: [], anchor_step_id: null }]);
   const rows: Record<string, unknown>[] = [];
   let profilesAvailable = false;
   await page.route('**/equipment/profiles', route => {
     if (!profilesAvailable) return route.fulfill({ json: [{ profile_name: 'Bad data' }] });
-    return route.fulfill({ json: [{ profile_name: 'Garage', equipment: 'Cooler mash tun' }] });
+    return route.fulfill({ json: [{ profile_name: 'Garage', equipment: 'Cooler mash tun', layout: null }] });
   });
   await page.route('**/batch-plans', route => {
     if (route.request().method() === 'GET') return route.fulfill({ json: rows });
@@ -89,4 +90,76 @@ test('manual batch setup recovers a lost save and reopens the published plan', a
   await expect(page.getByText('Recipe · Centennial · 1 oz')).toBeVisible();
   await expect(page.getByText('Planned replacement · Cascade · 0.987654321012 oz')).toBeVisible();
   await expect(page.getByText('From the freezer')).toBeVisible();
+});
+
+test('prepare transfers, split a replacement exactly and review a saved copy', async ({ page }) => {
+  test.setTimeout(75000);
+  const api = await server(page);
+  const id = 'brewing-version';
+  api.drafts.set(id, { recipe_id: 'brewing-recipe', version_id: id, version_number: 1,
+    name: 'Porter', description: null, edit_revision: 2, status: 'published' });
+  api.ingredients.set(id, [{ id: 'malt', name: 'Malt', category: 'grain', quantity: '4', unit: 'kg' }]);
+  api.steps.set(id, ['Mash', 'Boil', 'Cool'].map(title => ({
+    id: title, title, instructions: title, dependencies: [], anchor_step_id: null,
+  })));
+  api.additions.set(id, [{ step_id: 'Mash', ingredient_id: 'malt', quantity: '4', unit: 'kg' }]);
+  const plans: Record<string, unknown>[] = [];
+  await page.route('**/equipment/profiles', route => route.fulfill({ json: [] }));
+  await page.route('**/batch-plans', route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: plans });
+    plans.push({ ...route.request().postDataJSON(), version_id: id });
+    return route.fulfill({ status: 201, json: plans[0] });
+  });
+  await page.route('**/batch-plans/check', route => {
+    const setup = route.request().postDataJSON();
+    const blockers = setup.preparation.layout.vessels[0].input_source === 'sensor' ? ['No trusted sensor.'] : [];
+    return route.fulfill({ json: { version_id: id, creation_id: setup.creation_id, ready: !blockers.length, blockers } });
+  });
+  await page.goto('/');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Open Porter').click();
+  await button('Plan a batch').click();
+  await page.getByLabel('Batch name').fill('Sunday');
+  await page.getByLabel('Planned brew date').fill('2027-01-03');
+  await page.getByLabel('Planned volume (L)').fill('19');
+  await page.getByLabel('Equipment and settings').fill('Insulated cooler');
+  for (const role of ['Mash tun', 'Boil kettle', 'Fermenter']) {
+    await button('Add ' + role.toLowerCase()).click();
+    await page.getByLabel(role + ' capacity (L)').fill('25');
+  }
+  for (const [path, step] of [['Mash tun → Boil kettle', 'Boil'], ['Boil kettle → Fermenter', 'Cool']]) {
+    await page.getByLabel('Add a connection').selectOption(path);
+    await page.getByLabel(path + ' transfer step').selectOption(step);
+    await page.getByLabel(path + ' · ' + step + ' (L)').fill('19');
+  }
+  await page.getByLabel('Ingredient to replace').selectOption('malt');
+  await page.getByLabel('Replacement name').fill('Dark grain');
+  await page.getByLabel('Replacement quantity (kg)').fill('3.1');
+  await expect(page.getByText(/0.9 kg over total/)).toBeVisible();
+  await expect(button('Save batch plan')).toBeDisabled();
+  await page.getByLabel('Dark grain portion 1 (kg)').fill('2.999999999999');
+  await page.getByLabel('Add Dark grain to step').selectOption('Boil');
+  await expect(page.getByLabel('Dark grain portion 2 (kg)')).toHaveValue('0.100000000001');
+  await expect(page.getByText('3.1 kg scheduled · 0 kg unallocated')).toBeVisible();
+  await page.getByLabel('Mash tun measurement input').selectOption('sensor');
+  await button('Check readiness').click();
+  await expect(page.getByText('No trusted sensor.')).toBeVisible();
+  await page.getByLabel('Mash tun measurement input').selectOption('manual');
+  await expect(page.getByText('No trusted sensor.')).toHaveCount(0);
+  for (const name of ['Recipe steps', 'Ingredients', 'Equipment settings', 'Planned volume']) {
+    await page.getByRole('group', { name: 'Planning checklist' }).getByRole('button', { name, exact: true }).click();
+  }
+  await button('Check readiness').click();
+  await expect(page.getByText(/Preparation checks passed/)).toBeVisible();
+  expect(plans).toHaveLength(0);
+  await button('Save batch plan').click();
+  await expect(page.getByText('Planned addition · Boil · Dark grain · 0.100000000001 kg')).toBeVisible();
+  await expect(page.getByText('Planned transfer · Cool · Boil kettle → Fermenter · 19 L')).toBeVisible();
+  await button('Copy Sunday into a new plan').click();
+  await expect(page.getByLabel('Dark grain portion 2 (kg)')).toHaveValue('0.100000000001');
+  await expect(page.getByText(/0 of 4 reviewed/)).toBeVisible();
+  await button('Remove mash tun').click();
+  await expect(page.getByLabel('Mash tun → Boil kettle transfer step')).toHaveCount(0);
+  expect(api.additions.get(id)?.[0].quantity).toBe('4');
+  expect(plans).toHaveLength(1);
 });

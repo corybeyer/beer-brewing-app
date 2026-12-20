@@ -5,7 +5,7 @@ from sqlalchemy.engine import Engine, URL
 from sqlalchemy.exc import SQLAlchemyError
 
 
-SCHEMA_REVISION = "0011_batch_substitutions"
+SCHEMA_REVISION = "0012_batch_preparation"
 
 
 def create_database_engine(url: URL) -> Engine:

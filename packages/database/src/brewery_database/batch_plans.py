@@ -2,9 +2,10 @@
 from sqlalchemy import bindparam, text
 from sqlalchemy.dialects.postgresql import JSONB
 
-from brewery_domain.batch_plans import require_published_version, validate_substitution_sources
+from brewery_domain.batch_plans import require_published_version
+from brewery_domain.batch_preparation import assess_preparation
 from brewery_domain.recipes import DraftConflict
-from .recipes import _storage_errors
+from .recipes import _read_plan, _storage_errors
 
 
 class PostgresBatchPlans:
@@ -17,22 +18,27 @@ class PostgresBatchPlans:
         require_published_version(status)
 
     @_storage_errors
+    def check(self, version_id, fields):
+        with self.engine.connect() as connection:
+            self._published(connection, version_id)
+            return assess_preparation(_read_plan(connection, version_id), fields)
+
+    @_storage_errors
     def save(self, version_id, fields):
-        values = {'profile_name': None, 'review': [], 'substitutions': [], **fields, 'version_id': version_id}
+        values = {'profile_name': None, 'review': [], 'substitutions': [], 'preparation': None,
+                  **fields, 'version_id': version_id}
         with self.engine.begin() as connection:
             self._published(connection, version_id)
-            if values['substitutions']:
-                sources = connection.scalars(text('SELECT id FROM recipe_ingredient WHERE version_id = :id'),
-                                             {'id': version_id})
-                validate_substitution_sources(set(sources), [row['ingredient_id'] for row in values['substitutions']])
+            assess_preparation(_read_plan(connection, version_id), values)
             created = connection.scalar(text("""
-                INSERT INTO batch_plan (creation_id, version_id, name, planned_date, volume_ml, equipment, profile_name, review, substitutions)
-                VALUES (:creation_id, :version_id, :name, :planned_date, :volume_ml, :equipment, :profile_name, CAST(:review AS text[]), :substitutions)
+                INSERT INTO batch_plan (creation_id, version_id, name, planned_date, volume_ml, equipment, profile_name, review, substitutions, preparation)
+                VALUES (:creation_id, :version_id, :name, :planned_date, :volume_ml, :equipment, :profile_name, CAST(:review AS text[]), :substitutions, :preparation)
                 ON CONFLICT (creation_id) DO NOTHING RETURNING creation_id
-            """).bindparams(bindparam("substitutions", type_=JSONB)), values)
+            """).bindparams(bindparam("substitutions", type_=JSONB),
+                             bindparam("preparation", type_=JSONB(none_as_null=True))), values)
             if created is None:
                 saved = connection.execute(text("""
-                    SELECT creation_id, version_id, name, planned_date, volume_ml, equipment, profile_name, review, substitutions
+                    SELECT creation_id, version_id, name, planned_date, volume_ml, equipment, profile_name, review, substitutions, preparation
                     FROM batch_plan WHERE creation_id = :creation_id
                 """), values).mappings().one()
                 if saved != values:
@@ -44,7 +50,7 @@ class PostgresBatchPlans:
         with self.engine.connect() as connection:
             self._published(connection, version_id)
             return connection.execute(text("""
-                SELECT creation_id, version_id, name, planned_date, volume_ml, equipment, profile_name, review, substitutions
+                SELECT creation_id, version_id, name, planned_date, volume_ml, equipment, profile_name, review, substitutions, preparation
                 FROM batch_plan WHERE version_id = :id ORDER BY created_at DESC, creation_id LIMIT 50
             """), {'id': version_id}).mappings().all()
 
@@ -52,7 +58,8 @@ class PostgresBatchPlans:
     def profiles(self):
         with self.engine.connect() as connection:
             return connection.execute(text("""
-                SELECT profile_name, equipment FROM batch_plan WHERE profile_name IS NOT NULL
-                GROUP BY profile_name, equipment ORDER BY max(created_at) DESC, profile_name, equipment
+                SELECT profile_name, equipment, preparation->'layout' AS layout FROM batch_plan WHERE profile_name IS NOT NULL
+                GROUP BY profile_name, equipment, preparation->'layout'
+                ORDER BY max(created_at) DESC, profile_name, equipment, preparation->'layout'
                 LIMIT 50
             """)).mappings().all()

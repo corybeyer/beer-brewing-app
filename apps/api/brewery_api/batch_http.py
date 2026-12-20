@@ -4,16 +4,71 @@ from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Path, Request, Response
-from pydantic import Field, StrictInt, StrictStr, field_validator
+from pydantic import Field, StrictInt, StrictStr, UUID4, field_validator
 
 from brewery_database.batch_plans import PostgresBatchPlans
 
+from brewery_domain.batch_preparation import InputSource, VesselRole
 from brewery_domain.batch_plans import ReviewItem, validate_replacement_quantity, validate_review
 
 from .recipe_models import CreateDraftV1, StrictModel
 
 
+Millilitres = Annotated[StrictInt, Field(ge=1, le=2147483647)]
+Identifier = Annotated[StrictStr, Field(min_length=1, max_length=128)]
+Quantity = Annotated[StrictStr, Field(pattern=r'^(0|[1-9][0-9]{0,11})(\.[0-9]{1,12})?$')]
+
+
+class VesselV1(StrictModel):
+    role: VesselRole
+    name: Annotated[StrictStr, Field(min_length=1, max_length=80)]
+    capacity_ml: Millilitres
+    input_source: InputSource
+
+    @field_validator('name')
+    @classmethod
+    def require_name(cls, value):
+        if not value.strip() or chr(0) in value:
+            raise ValueError('Name the vessel.')
+        return value.strip()
+
+
+class ConnectionV1(StrictModel):
+    source: VesselRole
+    target: VesselRole
+
+
+class LayoutV1(StrictModel):
+    vessels: Annotated[list[VesselV1], Field(max_length=4)]
+    connections: Annotated[list[ConnectionV1], Field(max_length=12)]
+
+
+class TransferV1(ConnectionV1):
+    step_id: Identifier
+    volume_ml: Millilitres
+
+
+class PortionV1(StrictModel):
+    step_id: Identifier
+    ingredient_id: Identifier
+    quantity: Quantity
+
+
+class PreparationV1(StrictModel):
+    layout: LayoutV1
+    transfers: Annotated[list[TransferV1], Field(max_length=100)]
+    portions: Annotated[list[PortionV1], Field(max_length=500)]
+
+
+class BatchCheckV1(StrictModel):
+    version_id: str
+    creation_id: UUID4
+    ready: bool
+    blockers: list[str]
+
+
 class EquipmentPresetV1(StrictModel):
+    layout: LayoutV1 | None = None
     profile_name: StrictStr
     equipment: StrictStr
 
@@ -21,7 +76,7 @@ class EquipmentPresetV1(StrictModel):
 class BatchSubstitutionV1(StrictModel):
     ingredient_id: Annotated[StrictStr, Field(min_length=1, max_length=128)]
     name: Annotated[StrictStr, Field(max_length=200)]
-    quantity: Annotated[StrictStr, Field(pattern=r'^(0|[1-9][0-9]{0,11})(\.[0-9]{1,12})?$')]
+    quantity: Quantity
     notes: Annotated[StrictStr, Field(max_length=500)] = ''
 
     @field_validator('quantity')
@@ -39,6 +94,7 @@ class BatchSubstitutionV1(StrictModel):
 
 
 class BatchSetupV1(CreateDraftV1):
+    preparation: PreparationV1 | None = None
     substitutions: Annotated[list[BatchSubstitutionV1], Field(max_length=100)] = Field(default_factory=list)
     profile_name: Annotated[StrictStr, Field(max_length=80)] | None = None
     review: Annotated[list[ReviewItem], Field(max_length=4)] = Field(default_factory=list)
@@ -90,6 +146,13 @@ def install_batch_routes(router: APIRouter):
     @router.get('/{version_id}/batch-plans', response_model=list[BatchPlanV1])
     def recent_plans(version_id: Annotated[str, Path(min_length=1, max_length=128)], request: Request):
         return PostgresBatchPlans(request.app.state.database).recent(version_id)
+
+    @router.post('/{version_id}/batch-plans/check', response_model=BatchCheckV1)
+    def check_preparation(version_id: Annotated[str, Path(min_length=1, max_length=128)],
+                          payload: BatchSetupV1, request: Request):
+        blockers = PostgresBatchPlans(request.app.state.database).check(version_id, payload.model_dump())
+        return BatchCheckV1(version_id=version_id, creation_id=payload.creation_id,
+                            ready=not blockers, blockers=blockers)
 
     @router.post('/{version_id}/batch-plans', response_model=BatchPlanV1, status_code=201,
                  responses={200: {'model': BatchPlanV1}})

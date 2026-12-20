@@ -20,13 +20,11 @@ Build a representative vertical workflow early. Implement relational constraints
 
 ## Next development task
 
-**M3 · UI-06/UI-02 · AC-11** — Reconcile batch substitutions with scheduled ingredient portions. A replacement can change the total quantity while the published step amounts stay fixed.
+**M3 manual brew-day execution** follows [batch preparation](status.md#current-work-m3-manual-batch-planning).
 
-1. Show the replacement total, scheduled portions and unallocated amount in the ingredient’s original unit.
-2. Let the brewer review batch-specific portions across steps. Preserve the published recipe and flag any over-allocation before execution.
-3. Keep planned amounts separate from confirmed use. Verify split additions, retries and reopening a batch after a later recipe revision.
-
-Vessel routes and execution readiness remain prerequisites for starting a manual session. See [local progress and release checks](status.md#current-work-m3-manual-batch-planning).
+1. Recheck a saved plan and require brewer confirmation to enter a session.
+2. Show active steps, dependencies and timers. Preserve session progress through refresh.
+3. Record confirmed ingredient use and transfers separately from planned values. Keep equipment control outside the application.
 
 ### Delivery history
 

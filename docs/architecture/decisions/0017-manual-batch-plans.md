@@ -17,3 +17,7 @@ Copying all plan rows would duplicate the existing publication snapshot. Followi
 ## Consequences
 
 Future migrations must preserve published data and its interpretation. Named equipment settings are reusable directly from immutable plans. The name and settings together identify a preset. Changing settings preserves both copies. Planning checks describe what the brewer reviewed when saving. Equipment routes, execution readiness and vessel graphics still need separate modeling. The plan stores substitutions as a bounded JSON array on the immutable row so a later insert cannot append a change. A trigger checks distinct ingredient references against the published version. Original names and quantities come from that version. Replacement quantities use decimal strings in the original unit. A saved setup records no physical action.
+
+## Batch preparation snapshot
+
+Keep the layout, directed transfers and exact step allocations in a nullable JSONB snapshot on the immutable plan. Resolve IDs against its published version before insertion. Reuse a profile by copying its layout without recipe-specific transfers. Compute readiness on demand so a saved input preference cannot establish current sensor availability.

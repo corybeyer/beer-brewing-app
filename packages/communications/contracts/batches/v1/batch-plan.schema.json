@@ -33,6 +33,212 @@
       ],
       "title": "BatchSubstitutionV1",
       "type": "object"
+    },
+    "ConnectionV1": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "enum": [
+            "hlt",
+            "mash",
+            "kettle",
+            "fermenter"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "enum": [
+            "hlt",
+            "mash",
+            "kettle",
+            "fermenter"
+          ],
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "target"
+      ],
+      "title": "ConnectionV1",
+      "type": "object"
+    },
+    "LayoutV1": {
+      "additionalProperties": false,
+      "properties": {
+        "connections": {
+          "items": {
+            "$ref": "#/$defs/ConnectionV1"
+          },
+          "maxItems": 12,
+          "title": "Connections",
+          "type": "array"
+        },
+        "vessels": {
+          "items": {
+            "$ref": "#/$defs/VesselV1"
+          },
+          "maxItems": 4,
+          "title": "Vessels",
+          "type": "array"
+        }
+      },
+      "required": [
+        "vessels",
+        "connections"
+      ],
+      "title": "LayoutV1",
+      "type": "object"
+    },
+    "PortionV1": {
+      "additionalProperties": false,
+      "properties": {
+        "ingredient_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Ingredient Id",
+          "type": "string"
+        },
+        "quantity": {
+          "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,12})?$",
+          "title": "Quantity",
+          "type": "string"
+        },
+        "step_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Step Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "step_id",
+        "ingredient_id",
+        "quantity"
+      ],
+      "title": "PortionV1",
+      "type": "object"
+    },
+    "PreparationV1": {
+      "additionalProperties": false,
+      "properties": {
+        "layout": {
+          "$ref": "#/$defs/LayoutV1"
+        },
+        "portions": {
+          "items": {
+            "$ref": "#/$defs/PortionV1"
+          },
+          "maxItems": 500,
+          "title": "Portions",
+          "type": "array"
+        },
+        "transfers": {
+          "items": {
+            "$ref": "#/$defs/TransferV1"
+          },
+          "maxItems": 100,
+          "title": "Transfers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "layout",
+        "transfers",
+        "portions"
+      ],
+      "title": "PreparationV1",
+      "type": "object"
+    },
+    "TransferV1": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "enum": [
+            "hlt",
+            "mash",
+            "kettle",
+            "fermenter"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "step_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Step Id",
+          "type": "string"
+        },
+        "target": {
+          "enum": [
+            "hlt",
+            "mash",
+            "kettle",
+            "fermenter"
+          ],
+          "title": "Target",
+          "type": "string"
+        },
+        "volume_ml": {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Volume Ml",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source",
+        "target",
+        "step_id",
+        "volume_ml"
+      ],
+      "title": "TransferV1",
+      "type": "object"
+    },
+    "VesselV1": {
+      "additionalProperties": false,
+      "properties": {
+        "capacity_ml": {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Capacity Ml",
+          "type": "integer"
+        },
+        "input_source": {
+          "enum": [
+            "manual",
+            "sensor"
+          ],
+          "title": "Input Source",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 80,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "hlt",
+            "mash",
+            "kettle",
+            "fermenter"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "name",
+        "capacity_ml",
+        "input_source"
+      ],
+      "title": "VesselV1",
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -57,6 +263,17 @@
       "format": "date",
       "title": "Planned Date",
       "type": "string"
+    },
+    "preparation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PreparationV1"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "profile_name": {
       "anyOf": [
