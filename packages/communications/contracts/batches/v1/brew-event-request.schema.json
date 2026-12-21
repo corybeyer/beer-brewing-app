@@ -1,0 +1,161 @@
+{
+  "$defs": {
+    "BrewActionV1": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "start_step",
+            "pause",
+            "resume",
+            "finish_step",
+            "addition",
+            "transfer",
+            "reading",
+            "note"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "item_index": {
+          "anyOf": [
+            {
+              "maximum": 499,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Item Index"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "purpose": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Purpose"
+        },
+        "step_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Step Id"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "enum": [
+                "\u00b0C",
+                "\u00b0F",
+                "SG"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "pattern": "^-?[0-9]{1,4}(\\.[0-9]{1,5})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        },
+        "vessel": {
+          "anyOf": [
+            {
+              "enum": [
+                "hlt",
+                "mash",
+                "kettle",
+                "fermenter"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vessel"
+        }
+      },
+      "required": [
+        "action"
+      ],
+      "title": "BrewActionV1",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "command": {
+      "$ref": "#/$defs/BrewActionV1"
+    },
+    "confirmed": {
+      "title": "Confirmed",
+      "type": "boolean"
+    },
+    "event_id": {
+      "format": "uuid4",
+      "title": "Event Id",
+      "type": "string"
+    },
+    "expected_count": {
+      "minimum": 0,
+      "title": "Expected Count",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "event_id",
+    "expected_count",
+    "command",
+    "confirmed"
+  ],
+  "title": "BrewEventRequestV1",
+  "type": "object"
+}

@@ -1,11 +1,13 @@
 """Manual batch plans and reusable equipment settings under the v1 recipe API."""
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Path, Request, Response
+from fastapi import APIRouter, Path, Query, Request, Response
 from pydantic import Field, StrictInt, StrictStr, UUID4, field_validator
 
+from brewery_database.brew_day import PostgresBrewDay
+from brewery_domain.brew_day import Action
 from brewery_database.batch_plans import PostgresBatchPlans
 
 from brewery_domain.batch_preparation import InputSource, VesselRole
@@ -138,7 +140,91 @@ class BatchPlanV1(BatchSetupV1):
     version_id: str
 
 
+class BatchHistoryItemV1(StrictModel):
+    plan: BatchPlanV1
+    started_at: datetime | None
+    completed_at: datetime | None
+
+
+class BatchHistoryV1(StrictModel):
+    items: list[BatchHistoryItemV1]
+    next_offset: int | None
+
+
+class BatchConfirmationV1(StrictModel):
+    action: Literal['start', 'complete']
+    confirmed: bool = Field(strict=True)
+
+    @field_validator('confirmed')
+    @classmethod
+    def explicit_confirmation(cls, value):
+        if not value:
+            raise ValueError('Confirm this action before proceeding.')
+        return value
+
+
+class BrewSessionV1(StrictModel):
+    creation_id: UUID4
+    started_at: datetime
+    completed_at: datetime | None
+
+
+class BrewActionV1(StrictModel):
+    action: Action
+    step_id: Identifier | None = None
+    item_index: Annotated[StrictInt, Field(ge=0, le=499)] | None = None
+    vessel: VesselRole | None = None
+    unit: Literal['°C', '°F', 'SG'] | None = None
+    purpose: Annotated[StrictStr, Field(min_length=1, max_length=100)] | None = None
+    value: Annotated[StrictStr, Field(pattern=r'^-?[0-9]{1,4}(\.[0-9]{1,5})?$')] | None = None
+    note: Annotated[StrictStr, Field(min_length=1, max_length=1000)] | None = None
+
+
+class BrewEventRequestV1(StrictModel):
+    event_id: UUID4
+    expected_count: Annotated[StrictInt, Field(ge=0)]
+    command: BrewActionV1
+    confirmed: bool = Field(strict=True)
+
+    @field_validator('confirmed')
+    @classmethod
+    def explicit_confirmation(cls, value):
+        if not value:
+            raise ValueError('Confirm the brew action.')
+        return value
+
+
+class BrewEventV1(BrewActionV1):
+    event_id: UUID4
+    recorded_at: datetime
+    item: TransferV1 | PortionV1 | None = None
+
+
+class BrewTimelineV1(StrictModel):
+    creation_id: UUID4
+    server_time: datetime
+    completed_at: datetime | None
+    events: list[BrewEventV1]
+
+
 def install_batch_routes(router: APIRouter):
+    @router.get('/batch-plans/{creation_id}/events', response_model=BrewTimelineV1)
+    def brew_timeline(creation_id: UUID4, request: Request):
+        return PostgresBrewDay(request.app.state.database).timeline(creation_id)
+
+    @router.post('/batch-plans/{creation_id}/events', response_model=BrewTimelineV1)
+    def record_event(creation_id: UUID4, payload: BrewEventRequestV1, request: Request):
+        return PostgresBrewDay(request.app.state.database).timeline(creation_id, payload.model_dump(exclude_none=True))
+
+    @router.get('/batch-plans/history', response_model=BatchHistoryV1)
+    def batch_history(request: Request, offset: Annotated[int, Query(ge=0, le=100000)] = 0,
+                      status: Literal['all', 'planned', 'active', 'completed'] = 'all'):
+        return PostgresBatchPlans(request.app.state.database).history(offset, status)
+
+    @router.post('/batch-plans/{creation_id}/session', response_model=BrewSessionV1)
+    def confirm_session(creation_id: UUID4, payload: BatchConfirmationV1, request: Request):
+        return PostgresBatchPlans(request.app.state.database).confirm(creation_id, payload.action)
+
     @router.get('/equipment/profiles', response_model=list[EquipmentPresetV1])
     def equipment_profiles(request: Request):
         return PostgresBatchPlans(request.app.state.database).profiles()

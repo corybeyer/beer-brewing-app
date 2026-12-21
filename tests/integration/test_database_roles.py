@@ -201,3 +201,21 @@ class DatabaseRoleTests(PostgreSQLTestCase):
                 with self.subTest(statement=statement), self.assertRaises(psycopg.errors.InsufficientPrivilege):
                     app.execute(statement)
         self.assertEqual(store.load(value.id), value)
+
+    def test_runtime_can_confirm_session_but_cannot_delete_or_rewrite_start(self):
+        from tests.fixtures.batch_support import save_ready_batch
+        self.migrate_as_owner()
+        engine = create_engine(self.url.set(username=self.application, password=self.application_password))
+        self.addCleanup(engine.dispose)
+        plans, key = save_ready_batch(engine)
+        from brewery_database.brew_day import PostgresBrewDay
+        started = plans.confirm(key, 'start')
+        timeline = PostgresBrewDay(engine)
+        timeline.timeline(key, dict(command=dict(action='note', note='Mash ready'), event_id=uuid4(), expected_count=0))
+        self.assertEqual(timeline.timeline(key)['events'][0]['note'], 'Mash ready')
+        self.assertEqual(plans.confirm(key, 'complete').started_at, started.started_at)
+        with self.connect_as(self.application, self.application_password) as app:
+            for statement in ('DELETE FROM brew_event', 'UPDATE brew_event SET sequence = 2',
+                              'DELETE FROM brew_session', 'UPDATE brew_session SET started_at = now()'):
+                with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                    app.execute(statement)

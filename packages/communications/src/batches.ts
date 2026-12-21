@@ -1,3 +1,5 @@
+import { parseTimeline, type BrewRequest } from './brewTimeline';
+export * from './brewTimeline';
 import {
   validPreparation, validLayout, validReplacementQuantity, samePreparation, type Preparation, type Layout,
 } from './batchPreparation';
@@ -86,4 +88,52 @@ export async function checkBatchPlan(version: string, setup: BatchSetup, signal:
     throw new RecipeRequestError('invalid_response', 'Could not verify readiness. Check this plan again.');
   }
   return result.blockers;
+}
+
+export type BatchStatus = 'all' | 'planned' | 'active' | 'completed';
+export type BatchAction = 'start' | 'complete';
+export interface BatchRecord { plan: BatchPlan; started_at: string | null; completed_at: string | null }
+export interface BatchPage { items: BatchRecord[]; next_offset: number | null }
+
+export function batchStatus(row: BatchRecord) {
+  return row.completed_at ? 'completed' : row.started_at ? 'active' : 'planned';
+}
+
+function sessionTimes(row: Record<string, unknown>) {
+  const { started_at, completed_at } = row;
+  const timestamp = (v: unknown): v is string => typeof v === 'string' &&
+    /T.*(Z|[+-]\d\d:\d\d)$/.test(v) && Number.isFinite(Date.parse(v));
+  if ((started_at !== null && !timestamp(started_at)) || (completed_at !== null &&
+      (!timestamp(completed_at) || !started_at || Date.parse(completed_at) < Date.parse(started_at)))) {
+    throw new RecipeRequestError('invalid_response', 'Could not verify brew session times.');
+  }
+  return { started_at, completed_at };
+}
+
+export async function batchHistory(status: BatchStatus, offset: number, signal: AbortSignal): Promise<BatchPage> {
+  const value = await request(`${endpoint}/batch-plans/history?status=${status}&offset=${offset}`, signal);
+  const invalid = new RecipeRequestError('invalid_response', 'Could not verify batch history.');
+  if (!object(value) || !Array.isArray(value.items) || value.items.length > 10 ||
+      !(value.next_offset === null || value.next_offset === offset + 10 && value.items.length === 10)) throw invalid;
+  const items = value.items.map(row => {
+    if (!object(row) || !object(row.plan) || typeof row.plan.version_id !== 'string' || !row.plan.version_id) throw invalid;
+    const record = { plan: batchPlan(row.plan, row.plan.version_id), ...sessionTimes(row) };
+    if (status !== 'all' && batchStatus(record) !== status) throw invalid;
+    return record;
+  });
+  return { items, next_offset: value.next_offset as number | null };
+}
+
+export async function confirmBatch(id: string, action: BatchAction, signal: AbortSignal) {
+  const result = await request(`${endpoint}/batch-plans/${encodeURIComponent(id)}/session`, signal, 'POST',
+    { action, confirmed: true });
+  if (!object(result) || result.creation_id !== id || !sessionTimes(result).started_at ||
+      (action === 'complete') !== !!result.completed_at) {
+    throw new RecipeRequestError('invalid_response', 'Could not confirm this brew session.');
+  }
+}
+
+export async function brewTimeline(id: string, signal: AbortSignal, pending?: BrewRequest) {
+  const path = `${endpoint}/batch-plans/${encodeURIComponent(id)}/events`;
+  return parseTimeline(await request(path, signal, pending ? 'POST' : 'GET', pending), id, pending);
 }

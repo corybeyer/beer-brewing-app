@@ -21,3 +21,7 @@ Future migrations must preserve published data and its interpretation. Named equ
 ## Batch preparation snapshot
 
 Keep the layout, directed transfers and exact step allocations in a nullable JSONB snapshot on the immutable plan. Resolve IDs against its published version before insertion. Reuse a profile by copying its layout without recipe-specific transfers. Compute readiness on demand so a saved input preference cannot establish current sensor availability.
+
+## Phase 2 session lifecycle
+
+A plan may have one brew session keyed by its creation ID. PostgreSQL timestamps successful starts and completions. A unique key and conditional completion update preserve the original timestamps under concurrent requests. A new attempt at brewing the same recipe uses a copy of the plan. Readiness uses the immutable plan and published recipe again on start. A completed session supplies no evidence of individual ingredient use or equipment actions.

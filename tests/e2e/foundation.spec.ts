@@ -37,7 +37,7 @@ test('recipe library is honest, responsive, and accessible', async ({ page }, te
   await expect(page.getByRole('combobox', { name: 'Filter by style' })).toBeDisabled();
   await expect(page.getByText('Create a draft and start with a name and your notes.', { exact: false })).toBeVisible();
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Recipes' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('navigation').getByText('Brew day')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Brew day' })).toHaveAttribute('href', '#/brew-day');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath('recipe-library.png'), fullPage: true });

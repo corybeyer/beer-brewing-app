@@ -3,8 +3,8 @@ from sqlalchemy import bindparam, text
 from sqlalchemy.dialects.postgresql import JSONB
 
 from brewery_domain.batch_plans import require_published_version
-from brewery_domain.batch_preparation import assess_preparation
-from brewery_domain.recipes import DraftConflict
+from brewery_domain.batch_preparation import assess_preparation, require_ready
+from brewery_domain.recipes import DraftConflict, DraftNotFound
 from .recipes import _read_plan, _storage_errors
 
 
@@ -63,3 +63,40 @@ class PostgresBatchPlans:
                 ORDER BY max(created_at) DESC, profile_name, equipment, preparation->'layout'
                 LIMIT 50
             """)).mappings().all()
+
+    @_storage_errors
+    def history(self, offset, status):
+        with self.engine.connect() as connection:
+            rows = connection.execute(text("""
+                SELECT b.*, s.started_at, s.completed_at FROM batch_plan b
+                LEFT JOIN brew_session s USING (creation_id)
+                WHERE :status = 'all' OR :status = CASE WHEN s.started_at IS NULL THEN 'planned'
+                    WHEN s.completed_at IS NULL THEN 'active' ELSE 'completed' END
+                ORDER BY b.created_at DESC, b.creation_id LIMIT 11 OFFSET :offset
+            """), dict(offset=offset, status=status)).mappings().all()
+            return dict(items=[dict(plan={k: v for k, v in row.items()
+                                          if k not in ('started_at', 'completed_at', 'created_at')},
+                                    started_at=row.started_at, completed_at=row.completed_at)
+                               for row in rows[:10]],
+                        next_offset=offset + 10 if len(rows) > 10 else None)
+
+    @_storage_errors
+    def confirm(self, creation_id, action):
+        params = dict(id=creation_id)
+        with self.engine.begin() as connection:
+            plan = connection.execute(text('SELECT * FROM batch_plan WHERE creation_id = :id'),
+                                      params).mappings().one_or_none()
+            if plan is None:
+                raise DraftNotFound('Unknown batch.')
+            if action == 'start':
+                require_ready(_read_plan(connection, plan.version_id), plan)
+                connection.execute(text("""INSERT INTO brew_session (creation_id) VALUES (:id)
+                    ON CONFLICT DO NOTHING"""), params)
+            else:
+                connection.execute(text("""UPDATE brew_session SET completed_at = clock_timestamp()
+                    WHERE creation_id = :id AND completed_at IS NULL"""), params)
+            session = connection.execute(text('SELECT * FROM brew_session WHERE creation_id = :id'),
+                                         params).mappings().one_or_none()
+            if session is None or (action == 'start' and session.completed_at is not None):
+                raise DraftConflict('Review the current brew session.')
+            return session

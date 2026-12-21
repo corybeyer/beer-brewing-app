@@ -17,7 +17,9 @@ function originalPortions(source: StepList) {
   return source.additions.map(({ ingredient_id, step_id, quantity }) => ({ ingredient_id, step_id, quantity: quantity ?? '' }));
 }
 
-export function BatchPlanner({ recipe, onClose }: { recipe: RecipeOverview; onClose: () => void }) {
+export function BatchPlanner({ recipe, onClose, initialPlan, onSaved }: {
+  recipe: RecipeOverview; onClose: () => void; initialPlan?: BatchPlan; onSaved?: () => void;
+}) {
   const [plans, setPlans] = useState<BatchPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
@@ -65,15 +67,15 @@ export function BatchPlanner({ recipe, onClose }: { recipe: RecipeOverview; onCl
     setAssessment(null);
   }
 
-  function copyPlan(plan: BatchPlan) {
-    if (!source) return;
+  function copyPlan(plan: BatchPlan, sourceSteps = source) {
+    if (!sourceSteps) return;
     setName(plan.name);
     setVolume(String(plan.volume_ml / 1000));
     setDay(plan.planned_date);
     setProfile(plan.profile_name ?? '');
     setEquipment(plan.equipment);
     setChanges(plan.substitutions);
-    setPreparation(plan.preparation ?? { layout: emptyLayout, transfers: [], portions: originalPortions(source) });
+    setPreparation(plan.preparation ?? { layout: emptyLayout, transfers: [], portions: originalPortions(sourceSteps) });
     setLayoutKey(old => old + 1);
     setKey(newCreationId());
     setReview([]);
@@ -108,11 +110,13 @@ export function BatchPlanner({ recipe, onClose }: { recipe: RecipeOverview; onCl
         if (read.signal.aborted) return;
         if (!source.steps.length) throw new Error('Missing recipe steps.');
         setSource(source);
-        if (firstLoad) setPreparation(current => ({ ...current, portions: originalPortions(source) }));
+        if (firstLoad && initialPlan) copyPlan(initialPlan, source);
+        else if (firstLoad) setPreparation(current => ({ ...current, portions: originalPortions(source) }));
         setPlans(rows);
         if (rows.some(row => row.creation_id === key)) {
           setNotice('Found the saved batch plan. Brewing has not started.');
           nextPlan(source);
+          onSaved?.();
         }
     }).catch(() => {
       if (!read.signal.aborted) setFailure('Could not verify ingredients and saved plans. Check before saving another batch.');
@@ -135,6 +139,7 @@ export function BatchPlanner({ recipe, onClose }: { recipe: RecipeOverview; onCl
         const plan = await saveBatchPlan(recipe.version_id, setup, signal);
         setPlans(rows => [plan, ...rows.filter(row => row.creation_id !== key)].slice(0, 50));
         nextPlan(source);
+        onSaved?.();
         setNotice('Batch plan saved. Brewing has not started.');
       }
     } catch (error) {
