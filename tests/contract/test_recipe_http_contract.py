@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import unittest
 
-from brewery_api.batch_http import BatchCheckV1, BatchPlanV1, BatchSetupV1, EquipmentPresetV1
+from brewery_api.batch_http import BrewTimelineV1, BrewEventRequestV1, BatchHistoryV1, BatchConfirmationV1, BrewSessionV1, BatchCheckV1, BatchPlanV1, BatchSetupV1, EquipmentPresetV1
 from brewery_api.conversion_http import ApplyConversionV1, ConversionRequestV1, ConversionResponseV1, GrainProfileV1
 from brewery_api.recipe_boundary import RecipeErrorV1
 from brewery_api.recipe_models import CreateDraftV1, RecipeOverviewV1
@@ -33,6 +33,8 @@ class HTTPContractTests(unittest.TestCase):
 
     def test_batches(self):
         self.check_schemas('batches', {
+            'brew-event-request': BrewEventRequestV1, 'brew-timeline': BrewTimelineV1,
+            'batch-history': BatchHistoryV1, 'batch-confirmation': BatchConfirmationV1, 'brew-session': BrewSessionV1,
             'batch-check': BatchCheckV1, 'batch-setup': BatchSetupV1, 'batch-plan': BatchPlanV1, 'equipment-preset': EquipmentPresetV1,
         })
 

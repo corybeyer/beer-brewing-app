@@ -163,3 +163,90 @@ test('prepare transfers, split a replacement exactly and review a saved copy', a
   expect(api.additions.get(id)?.[0].quantity).toBe('4');
   expect(plans).toHaveLength(1);
 });
+
+test('Batches explains unpublished drafts and retries unavailable history', async ({ page }) => {
+  const api = await server(page);
+  api.drafts.set('draft', { recipe_id: 'beer', version_id: 'draft', version_number: 1,
+    name: 'Pale ale', description: null, edit_revision: 1, status: 'draft' });
+  let fail = true;
+  await page.route('**/batch-plans/history?*', route => fail ? route.abort('failed') :
+    route.fulfill({ json: { items: [], next_offset: null } }));
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Batches' }).click();
+  await expect(page.getByText('Could not load batches and published recipes.')).toBeVisible();
+  fail = false;
+  await page.getByRole('button', { name: 'Retry batches' }).click();
+  await expect(page.getByRole('heading', { name: 'Publish a recipe to create your first batch' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create Batch' })).toBeDisabled();
+  await page.getByRole('link', { name: 'Open Recipes' }).click();
+  await expect(page.getByRole('button', { name: 'Open Pale ale' })).toBeVisible();
+});
+
+test('start and complete a saved batch with explicit confirmation and refresh', async ({ page }) => {
+  test.setTimeout(60000);
+  const api = await server(page);
+  const id = 'version';
+  api.drafts.set(id, { recipe_id: 'beer', version_id: id, version_number: 1,
+    name: 'Porter', description: null, edit_revision: 2, status: 'published' });
+  api.ingredients.set(id, [{ id: 'malt', name: 'Malt', category: 'grain', quantity: '4', unit: 'kg' }]);
+  api.steps.set(id, [{ id: 'mash', title: 'Mash', instructions: 'Mix malt', dependencies: [], anchor_step_id: null }]);
+  api.additions.set(id, [{ step_id: 'mash', ingredient_id: 'malt', quantity: '4', unit: 'kg' }]);
+  const plans: Record<string, unknown>[] = [];
+  let started_at: string | null = null;
+  let completed_at: string | null = null;
+  let ready = false;
+  await page.route('**/equipment/profiles', route => route.fulfill({ json: [] }));
+  await page.route('**/batch-plans', route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: plans });
+    plans.push({ ...route.request().postDataJSON(), version_id: id });
+    return route.fulfill({ status: 201, json: plans[0] });
+  });
+  await page.route('**/batch-plans/history?*', route => route.fulfill({ json: {
+    items: plans.map(plan => ({ plan, started_at, completed_at })), next_offset: null } }));
+  await page.route('**/batch-plans/check', route => route.fulfill({ json: {
+    version_id: id, creation_id: plans[0].creation_id, ready, blockers: ready ? [] : ['Review equipment.'] } }));
+  await page.route('**/batch-plans/*/events', route => route.fulfill({ json: {
+    creation_id: plans[0].creation_id, server_time: '2027-01-03T17:00:00Z', completed_at, events: [] } }));
+  await page.route('**/batch-plans/*/session', route => {
+    expect(route.request().postDataJSON()).toEqual({ action: started_at ? 'complete' : 'start', confirmed: true });
+    if (started_at) completed_at = '2027-01-03T16:00:00Z';
+    else started_at = '2027-01-03T10:00:00Z';
+    return route.fulfill({ json: { creation_id: plans[0].creation_id, started_at, completed_at } });
+  });
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await page.goto('/#/batches');
+  await button('Create Batch').click();
+  await page.getByRole('combobox', { name: 'Recipe version' }).selectOption(id);
+  await button('Plan a batch').click();
+  await page.getByLabel('Batch name').fill('Sunday');
+  await page.getByLabel('Planned brew date').fill('2027-01-03');
+  await page.getByLabel('Planned volume (L)').fill('19');
+  await page.getByLabel('Equipment and settings').fill('Cooler');
+  await button('Save batch plan').click();
+  await button('Open Sunday').click();
+  await expect(button('Start Brew Day')).toBeDisabled();
+  await expect(page.getByText('Review equipment.')).toBeVisible();
+  await button('Copy to a new batch').click();
+  await expect(page.getByLabel('Batch name')).toHaveValue('Sunday');
+  await button('Discard and close').click();
+  ready = true;
+  await button('Open Sunday').click();
+  await button('Start Brew Day').click();
+  await button('Cancel').click();
+  expect(started_at).toBeNull();
+  await button('Start Brew Day').click();
+  await button('Confirm start').click();
+  await expect(button('Complete Brew Day')).toBeVisible();
+  await page.getByRole('link', { name: 'Brew day' }).click();
+  await page.reload();
+  await button('Open Sunday').click();
+  await expect(page.getByText(/Mix malt/)).toBeVisible();
+  await button('Complete Brew Day').click();
+  expect(completed_at).toBeNull();
+  await button('Confirm completion').click();
+  await expect(button('Completed')).toHaveAttribute('aria-pressed', 'true');
+  await button('Open Sunday').click();
+  await expect(page.getByText(/^Completed /)).toBeVisible();
+  await expect(button('Start Brew Day')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

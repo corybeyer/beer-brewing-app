@@ -4,9 +4,11 @@ As of December 20, 2026 (America/Chicago).
 
 ## Current work: M3 manual batch planning
 
-**Production** PR #29 deployed after the reviewed operations update and [successful rollout retry](https://github.com/corybeyer/beer-brewing-app/actions/runs/50579647862). Readiness and backup restore were verified at `0011_batch_substitutions`. This includes numbered recipe drafts, equipment notes, review items and planned substitutions.
+**Production** PR #30 deployed to the Pi after [CI #71](https://github.com/corybeyer/beer-brewing-app/actions/runs/50650830001) and [Publish image #30](https://github.com/corybeyer/beer-brewing-app/actions/runs/50651612702). Verified healthy revision `6a1165d` and schema `0012_batch_preparation`. Open a published recipe in Recipes and choose Plan a batch. On this release the Batches and Brew day links are disabled.
 
-**Local branch** `feat/batch-preparation` adds migration `0012_batch_preparation`. M2 and M3 remain in progress.
+**Phase 2 · Local branch** `feat/interactive-brew-day` adds Batches and Brew day navigation, published recipe selection, paginated history, plan review and confirmed start and completion on `0013_brew_sessions`. UI-01 and UI-06 share the saved plan. The dashboard supports confirmed starts, pauses, resumes and finishes, concurrent timers and anchored on-screen reminders. The batch log retains confirmed substitutions and transfers, manual temperature and gravity readings and notes. See [proposed ADR-0019](../architecture/decisions/0019-brew-day-events.md).
+
+Local evidence for AC-04–AC-07, AC-09 and AC-11 includes a disposable PostgreSQL session with two devices racing to record a portion, a lost-response retry, and a phone-sized Chromium test across an API process restart. The paused step, confirmed portion and note survived. The test resumed and finished the step, then reloaded the active dashboard. Production still runs the previous release. Locked-phone delivery, corrections and tasting review remain open.
 
 - UI-02/UI-06 and AC-03 preserve the published version. Copy a saved plan to adjust it independently.
 - UI-06 and AC-11 support exact step portions, including substitutions. Remaining quantities block readiness and excess quantities block saving.
@@ -20,7 +22,7 @@ Recipe editing, conversions and batch planning now have separate browser compone
 
 ## Next action
 
-Build [manual brew-day execution](roadmap.md#next-development-task) with a fresh readiness check and explicit brewer confirmation.
+Rehearse a [full simulated brew](roadmap.md#next-development-task) before release and complete the UI-03 review and tasting workflow.
 
 ## Project history
 

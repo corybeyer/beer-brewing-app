@@ -104,11 +104,11 @@ def main():
             deployment.command('build', '-t', tags['publication-app'], '-', input=(
                 f'FROM {tags["app"]}\nUSER root\n'
                 'RUN python -c "from pathlib import Path; import brewery_database.connection as c; '
-                'p=Path(c.__file__); p.write_text(p.read_text().replace(\'0012_batch_preparation\', \'0007_recipe_publication\'))"\n'
+                'p=Path(c.__file__); p.write_text(p.read_text().replace(\'0013_brew_sessions\', \'0007_recipe_publication\'))"\n'
                 'USER brewery\n').encode())
             deployment.command('build', '-t', tags['publication-operator'], '-', input=(
                 f'FROM {tags["operator"]}\nUSER root\n'
-                'RUN rm /srv/brewery/packages/database/migrations/versions/0008_recipe_revisions.py /srv/brewery/packages/database/migrations/versions/0009_batch_plans.py /srv/brewery/packages/database/migrations/versions/0010_batch_review.py /srv/brewery/packages/database/migrations/versions/0011_batch_substitutions.py /srv/brewery/packages/database/migrations/versions/0012_batch_preparation.py\n'
+                'RUN rm /srv/brewery/packages/database/migrations/versions/0008_recipe_revisions.py /srv/brewery/packages/database/migrations/versions/0009_batch_plans.py /srv/brewery/packages/database/migrations/versions/0010_batch_review.py /srv/brewery/packages/database/migrations/versions/0011_batch_substitutions.py /srv/brewery/packages/database/migrations/versions/0012_batch_preparation.py /srv/brewery/packages/database/migrations/versions/0013_brew_sessions.py\n'
                 'USER brewery\n').encode())
             deployment.command('build', '-t', tags['broken-publication'], '-', input=(
                 f'FROM {tags["publication-app"]}\nENV WEB_ASSETS_DIRECTORY=/nonexistent\n').encode())
@@ -363,7 +363,7 @@ def main():
                 pass
             else:
                 raise RuntimeError('Broken recipe revisions candidate unexpectedly deployed')
-            assert deployment.revision() == '0012_batch_preparation'
+            assert deployment.revision() == '0013_brew_sessions'
             assert not (root / 'state.json').exists()
             with urlopen('http://127.0.0.1:' + port + '/health', timeout=5) as response:
                 assert response.status == 200

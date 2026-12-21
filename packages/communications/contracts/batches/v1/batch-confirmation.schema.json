@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "action": {
+      "enum": [
+        "start",
+        "complete"
+      ],
+      "title": "Action",
+      "type": "string"
+    },
+    "confirmed": {
+      "title": "Confirmed",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "action",
+    "confirmed"
+  ],
+  "title": "BatchConfirmationV1",
+  "type": "object"
+}

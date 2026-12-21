@@ -94,9 +94,11 @@ Migration `0011_batch_substitutions` leaves older plans without replacements. Ve
 
 Migration `0012_batch_preparation` leaves earlier plans with null preparation. Before merging, install the reviewed operations update from the reviewed commit on the Pi using the upgrade procedure above. Verify the backup and rehearse a restore with vessel names and exact portions. Downgrade refuses to discard preparation data.
 
+Migration `0013_brew_sessions` adds session start and completion records and the append-only brew event log. Existing plans remain planned. After CI passes, install the reviewed operations update and verify its receipt and hash before merging. Verify restored session timestamps, ordered event IDs, payloads and batch references. Downgrade refuses when sessions exist. Preserve the database for forward repair or reviewed recovery from the verified backup.
+
 ## Startup and failure behavior
 
-The deployment serializes with backups, permits only matching application/operator pairs through `0012_batch_preparation`, starts private PostgreSQL 17 on the persistent `brewery-production-postgres` volume, provisions roles, creates a verified pre-migration backup, and runs the explicit migrator. It then checks Docker health, `/health`, `/api/v1/readiness`, and `/` on a temporary loopback candidate before switching service `brewery` on port 8080.
+The deployment serializes with backups, permits only matching application/operator pairs through `0013_brew_sessions`, starts private PostgreSQL 17 on the persistent `brewery-production-postgres` volume, provisions roles, creates a verified pre-migration backup, and runs the explicit migrator. It then checks Docker health, `/health`, `/api/v1/readiness`, and `/` on a temporary loopback candidate before switching service `brewery` on port 8080.
 
 Each release accepts an empty database, its matching revision, and the explicitly reviewed predecessors in `rollout.py`. The recipe revisions release accepts all prior supported revisions through `0007_recipe_publication`. The deployer rejects reverse transitions, unknown revisions, and mismatched pairs. The post-migration revision must match the application contract.
 

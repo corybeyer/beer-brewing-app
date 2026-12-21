@@ -100,3 +100,9 @@ def assess_preparation(plan: RecipePlan, setup: dict) -> list[str]:
     if errors:
         raise InvalidDraft(tuple(errors))
     return blockers
+
+
+def require_ready(plan: RecipePlan, setup: dict) -> None:
+    blockers = assess_preparation(plan, setup)
+    if blockers:
+        raise InvalidDraft(tuple(PlanIssue('not_ready', 'preparation', note) for note in blockers))

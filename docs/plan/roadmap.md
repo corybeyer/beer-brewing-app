@@ -20,11 +20,11 @@ Build a representative vertical workflow early. Implement relational constraints
 
 ## Next development task
 
-**M3 manual brew-day execution** follows [batch preparation](status.md#current-work-m3-manual-batch-planning).
+**Phase 2 · M3 manual brew-day execution** follows [batch preparation](status.md#current-work-m3-manual-batch-planning).
 
-1. Recheck a saved plan and require brewer confirmation to enter a session.
-2. Show active steps, dependencies and timers. Preserve session progress through refresh.
-3. Record confirmed ingredient use and transfers separately from planned values. Keep equipment control outside the application.
+1. Batches and Brew day navigation, readiness checks, session start and completion are implemented locally. Review the new migration and verify deployment.
+2. Rehearse the local UI-01 dashboard with late starts, parallel additions, paused clocks, manual readings, transfers and notes. Verify that completed batches retain their logs.
+3. Finish UI-03 review and tasting records. Resolve D-04 and D-07 before extending correction, snoozing, multi-device synchronization and background delivery.
 
 ### Delivery history
 

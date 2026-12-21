@@ -29,3 +29,21 @@ def setup():
                 volume_ml=19000, planned_date='2027-01-03', review=['recipe', 'equipment', 'volume', 'ingredients'],
                 substitutions=[dict(ingredient_id='malt', name='Dark malt', quantity='3.1', notes='Test')],
                 preparation=prep)
+
+
+def save_ready_batch(engine):
+    from datetime import date
+    from uuid import UUID
+    from brewery_database.batch_plans import PostgresBatchPlans
+    from brewery_database.recipes import PostgresRecipeDraftStore
+    from brewery_domain.recipes import RecipeDraft
+
+    store = PostgresRecipeDraftStore(engine)
+    store.create(RecipeDraft('brew-day', 1, published_plan(), 'Session fixture'))
+    store.publish('v1', 1)
+    fields = setup()
+    fields['creation_id'] = UUID(fields['creation_id'])
+    fields['planned_date'] = date.fromisoformat(fields['planned_date'])
+    plans = PostgresBatchPlans(engine)
+    plans.save('v1', fields)
+    return plans, fields['creation_id']

@@ -1,0 +1,274 @@
+{
+  "$defs": {
+    "BrewEventV1": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "start_step",
+            "pause",
+            "resume",
+            "finish_step",
+            "addition",
+            "transfer",
+            "reading",
+            "note"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "event_id": {
+          "format": "uuid4",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "item": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TransferV1"
+            },
+            {
+              "$ref": "#/$defs/PortionV1"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Item"
+        },
+        "item_index": {
+          "anyOf": [
+            {
+              "maximum": 499,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Item Index"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "purpose": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Purpose"
+        },
+        "recorded_at": {
+          "format": "date-time",
+          "title": "Recorded At",
+          "type": "string"
+        },
+        "step_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Step Id"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "enum": [
+                "\u00b0C",
+                "\u00b0F",
+                "SG"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "pattern": "^-?[0-9]{1,4}(\\.[0-9]{1,5})?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        },
+        "vessel": {
+          "anyOf": [
+            {
+              "enum": [
+                "hlt",
+                "mash",
+                "kettle",
+                "fermenter"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vessel"
+        }
+      },
+      "required": [
+        "action",
+        "event_id",
+        "recorded_at"
+      ],
+      "title": "BrewEventV1",
+      "type": "object"
+    },
+    "PortionV1": {
+      "additionalProperties": false,
+      "properties": {
+        "ingredient_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Ingredient Id",
+          "type": "string"
+        },
+        "quantity": {
+          "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,12})?$",
+          "title": "Quantity",
+          "type": "string"
+        },
+        "step_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Step Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "step_id",
+        "ingredient_id",
+        "quantity"
+      ],
+      "title": "PortionV1",
+      "type": "object"
+    },
+    "TransferV1": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "enum": [
+            "hlt",
+            "mash",
+            "kettle",
+            "fermenter"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "step_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Step Id",
+          "type": "string"
+        },
+        "target": {
+          "enum": [
+            "hlt",
+            "mash",
+            "kettle",
+            "fermenter"
+          ],
+          "title": "Target",
+          "type": "string"
+        },
+        "volume_ml": {
+          "maximum": 2147483647,
+          "minimum": 1,
+          "title": "Volume Ml",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source",
+        "target",
+        "step_id",
+        "volume_ml"
+      ],
+      "title": "TransferV1",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "completed_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Completed At"
+    },
+    "creation_id": {
+      "format": "uuid4",
+      "title": "Creation Id",
+      "type": "string"
+    },
+    "events": {
+      "items": {
+        "$ref": "#/$defs/BrewEventV1"
+      },
+      "title": "Events",
+      "type": "array"
+    },
+    "server_time": {
+      "format": "date-time",
+      "title": "Server Time",
+      "type": "string"
+    }
+  },
+  "required": [
+    "creation_id",
+    "server_time",
+    "completed_at",
+    "events"
+  ],
+  "title": "BrewTimelineV1",
+  "type": "object"
+}

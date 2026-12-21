@@ -21,6 +21,7 @@ STEP_TIMING_PREDECESSOR_SHA256 = '37454b2590e3649360c3c4a61d6f92a10672d25d0cf690
 PUBLICATION_PREDECESSOR_SHA256 = '0de343815a0e76343bc2c4c843499f0eb91650776476e86deecaae5c636aed88'
 REVISIONS_PREDECESSOR_SHA256 = '6406b740a5c64c188c7313ba913d65481189a24269b8a67f8623ab5e2c5b3b88'
 BATCH_PREPARATION_PREDECESSOR_SHA256 = '5521308b6268dc2c162005ccbc122a4730beb3ac0943f8d70ff7565e2ccd2289'
+BREW_SESSIONS_PREDECESSOR_SHA256 = '2f16df5f29ed0aa54293a406171f8525f62b77a3d049677f8e643ad5649660ee'
 COMPOSE_SHA256 = '55b973731a6e589d8369b5a2877f5edae54f5fdf5a7acd3bbdf1ca53c0e18fc6'
 
 
@@ -89,7 +90,7 @@ def upgrade_operations(host, binaries, source, commit):
         if original_hash not in (PREDECESSOR_SHA256, RECIPE_PREDECESSOR_SHA256, CATALOGUE_PREDECESSOR_SHA256,
                                  DETAILS_PREDECESSOR_SHA256, STEP_TIMING_PREDECESSOR_SHA256,
                                  PUBLICATION_PREDECESSOR_SHA256, REVISIONS_PREDECESSOR_SHA256,
-                                 BATCH_PREPARATION_PREDECESSOR_SHA256, target_hash):
+                                 BATCH_PREPARATION_PREDECESSOR_SHA256, BREW_SESSIONS_PREDECESSOR_SHA256, target_hash):
             raise ValueError('Installed operations have an unknown predecessor; stop for administrator review.')
         history = runtime / 'operations-history'
         if not history.exists():

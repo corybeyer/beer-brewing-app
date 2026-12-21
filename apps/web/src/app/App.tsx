@@ -4,6 +4,7 @@ import type { ServiceState } from '@brewery/communications';
 import { Badge, Button, Card, PageHeading } from '@brewery/ui';
 import { Icon } from '@brewery/design-system/icons';
 import { RecipeLibrary } from '../features/recipes/RecipeLibrary';
+import { BatchLibrary } from '../features/batches/BatchLibrary';
 import './App.css';
 
 function subscribe(callback: () => void) {
@@ -31,7 +32,7 @@ function Connection({ state, retry }: { state: ServiceState; retry: () => void }
 function Home() {
   return <>
     <PageHeading eyebrow="Your home brewery" title="More good brewing ahead." description="A little preparation, a clear brew day, and room to learn from every batch." />
-    <Card className="content-card"><Badge tone="positive">Start a draft</Badge><h2>Start with the recipe.</h2><p className="muted">Create a recipe draft and keep its name and description together. Add ingredients as your plan develops. Guided brew days will follow.</p><a href="#/recipes" className="text-link">Open recipe library<Icon name="arrow" /></a></Card>
+    <Card className="content-card"><Badge tone="positive">Start a draft</Badge><h2>Start with the recipe.</h2><p className="muted">Create a recipe draft and keep its name and description together. Add ingredients as your plan develops. Publish a version to plan a batch and start a brew day.</p><a href="#/recipes" className="text-link">Open recipe library<Icon name="arrow" /></a></Card>
   </>;
 }
 
@@ -41,7 +42,7 @@ function Settings() {
     <Card className="content-card"><h2>About this companion</h2><dl className="definition-list">
       <div><dt>Local brewing</dt><dd>Your browser connects to the brewing service on your home network. No cloud account is required for this preview.</dd></div>
       <div><dt>You operate the equipment</dt><dd>The app is here to monitor, record, and advise. Physical actions always stay with you.</dd></div>
-      <div><dt>What is available today</dt><dd>Create recipe drafts and save their names, descriptions, and ingredients. Step editing, imports, publishing, batches, and sensors are not available yet.</dd></div>
+      <div><dt>What is available today</dt><dd>Publish recipes, plan batches and record brew-day start and completion. Run step timers, confirm additions and transfers, and log manual readings. Live sensors are still in development.</dd></div>
     </dl></Card>
   </>;
 }
@@ -50,7 +51,7 @@ function NotFound() {
   return <Card className="content-card"><h1 id="page-title" tabIndex={-1}>Page not found</h1><p className="muted">That page isn’t part of your brewing companion yet.</p><a className="text-link" href="#/recipes">Back to recipes<Icon name="arrow" /></a></Card>;
 }
 
-const titles: Record<string, string> = { '#/recipes': 'Recipe library', '#/home': 'Home', '#/settings': 'Settings' };
+const titles: Record<string, string> = { '#/recipes': 'Recipe library', '#/home': 'Home', '#/settings': 'Settings', '#/batches': 'Batches', '#/brew-day': 'Brew day' };
 
 export function App() {
   const route = useSyncExternalStore(subscribe, routeSnapshot);
@@ -74,15 +75,16 @@ export function App() {
       <nav className="navigation" aria-label="Main navigation"><div className="navigation__inner">
         <a href="#/home" aria-current={route === '#/home' ? 'page' : undefined}><Icon name="home" />Home</a>
         <a href="#/recipes" aria-current={route === '#/recipes' ? 'page' : undefined}><Icon name="book" />Recipes</a>
-        <span aria-disabled="true" title="Brew days are not available yet"><Icon name="flask" />Brew day</span>
-        <span aria-disabled="true" title="Batch history is not available yet"><Icon name="clipboard" />Batches</span>
+        <a href="#/brew-day" aria-current={route === '#/brew-day' ? 'page' : undefined}><Icon name="flask" />Brew day</a>
+        <a href="#/batches" aria-current={route === '#/batches' ? 'page' : undefined}><Icon name="clipboard" />Batches</a>
         <a href="#/settings" aria-current={route === '#/settings' ? 'page' : undefined}><Icon name="settings" />Settings</a>
       </div></nav>
     </header>
     <main id="main-content" tabIndex={-1} className="app-main">
       <Connection {...service} />
       <div hidden={route !== '#/recipes'}><RecipeLibrary active={route === '#/recipes'} /></div>
-      {route === '#/recipes' ? null : route === '#/home' ? <Home /> : route === '#/settings' ? <Settings /> : <NotFound />}
+      {route === '#/batches' || route === '#/brew-day' ? <BatchLibrary key={route} brewDay={route === '#/brew-day'} /> :
+        route === '#/recipes' ? null : route === '#/home' ? <Home /> : route === '#/settings' ? <Settings /> : <NotFound />}
     </main>
     <footer className="app-footer"><span><Icon name="wheat" />Made for the way you brew.</span><span>Plan thoughtfully. Brew manually. Keep learning.</span></footer>
   </>;

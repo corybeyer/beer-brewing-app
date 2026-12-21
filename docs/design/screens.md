@@ -15,6 +15,10 @@ Status: target behavior derived from the supplied wireframes and project referen
 
 The scenario details are in [acceptance scenarios](../requirements/acceptance-scenarios.md). UI-specific checks below supplement them.
 
+## Phase 2 batch navigation
+
+The Batches link opens `#/batches`. Choose Create Batch and select a published version to enter UI-06. If none exist, the page links to Recipes and explains publication. Review saved plans under All batches, Planned, Active or Completed. Copy a plan to adjust it separately. Plans with readiness blockers cannot start. Brew day opens `#/brew-day` with the Active filter. Starting opens UI-01 directly. Refreshing the active view restores its batch and log. Running steps come first, followed by pending and finished steps. Use Log reading or note for manual measurements and View log for recorded actions. A retry reuses the original action ID. Refresh brew log retrieves changes from another device. Starting or completing a session requires explicit confirmation. Completion closes the session permanently without confirming individual steps.
+
 ## UI-01: Brew-day dashboard
 
 - Show batch identity, recipe version, target volume, stage progression, and all ordered steps.

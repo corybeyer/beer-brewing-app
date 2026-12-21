@@ -36,7 +36,7 @@ Root `app.py` and `Dockerfile` are temporary production compatibility entrypoint
 | Workflow | Web folder under `apps/web/src/features/` | HTTP module under `apps/api/brewery_api/` | Browser export | Contract |
 | --- | --- | --- | --- | --- |
 | Recipes and revisions | `recipes/` | `recipe_http.py` | `@brewery/communications/recipes` | [Recipes v1](../../packages/communications/contracts/recipes/v1/README.md) |
-| Batch planning | `batches/` | `batch_http.py` | `@brewery/communications/batches` | [Batches v1](../../packages/communications/contracts/batches/v1/README.md) |
+| Batch planning and brew-day execution | `batches/` | `batch_http.py` | `@brewery/communications/batches` | [Batches v1](../../packages/communications/contracts/batches/v1/README.md) |
 | Grain conversions | `conversions/` | `conversion_http.py` | `@brewery/communications/conversions` | [Conversions v1](../../packages/communications/contracts/conversions/v1/README.md) |
 
 The recipe library opens the batch planner and conversion picker. Common editor layout lives in `apps/web/src/app/App.css`. Keep reusable controls in `packages/ui`. HTTP modules share `recipe_boundary.py` and `recipe_models.py`. Browser clients share the internal `recipeTransport.ts` request helper. The v1 prefix remains `/api/v1/recipe-drafts`.

@@ -74,3 +74,67 @@ class BatchPreparationHTTPTests(RecipeHTTPTestCase):
         old = self.client.get(self.url).json()[0]
         self.assertIsNone(old['preparation'])
         self.assertEqual(old['equipment'], 'Cooler')
+
+    def test_session_history_checks_confirmation_and_recovers_retries(self):
+        payload = setup()
+        path = PATH + '/batch-plans/'
+        url = path + payload['creation_id'] + '/session'
+        history = path + 'history?status='
+        start = dict(action='start', confirmed=True)
+        finish = dict(action='complete', confirmed=True)
+        self.assertEqual(self.client.post(url, json=start).status_code, 404)
+        command.downgrade(self.config, '0012_batch_preparation')
+        saved = self.client.post(self.url, json=payload)
+        command.upgrade(self.config, 'head')
+        self.assertEqual(self.client.get(history+'planned').json()['items'][0]['plan'], saved.json())
+        self.assertEqual(self.client.post(url, json=finish).status_code, 409)
+        for invalid in [False, 1, 'yes']:
+            self.assertEqual(self.client.post(url, json=dict(start, confirmed=invalid)).status_code, 422)
+        active = self.client.post(url, json=start)
+        self.assertEqual(active.status_code, 200, active.text)
+        self.assertIsNone(active.json()['completed_at'])
+        self.assertEqual(self.client.post(url, json=start).json(), active.json())
+        self.assertEqual(self.client.get(history+'planned').json()['items'], [])
+        self.assertEqual(self.client.get(history+'active').json()['items'][0]['started_at'], active.json()['started_at'])
+        done = self.client.post(url, json=finish)
+        self.assertIsNotNone(done.json()['completed_at'])
+        self.assertEqual(self.client.post(url, json=finish).json(), done.json())
+        self.assertEqual(self.client.post(url, json=start).status_code, 409)
+        self.assertEqual(self.client.get(history+'completed').json()['items'][0]['plan'], saved.json())
+        with self.assertRaisesRegex(RuntimeError, 'Brew sessions'):
+            command.downgrade(self.config, '0012_batch_preparation')
+
+    def test_incomplete_plans_remain_planned_and_history_paginates(self):
+        for index in range(11):
+            payload = dict(setup(), review=[], name=str(index))
+            self.assertEqual(self.client.post(self.url, json=payload).status_code, 201)
+        path = PATH + '/batch-plans/'
+        response = self.client.post(path + payload['creation_id'] + '/session', json=dict(action='start', confirmed=True))
+        self.assertEqual(response.status_code, 422)
+        self.assertIn('Review ingredients', response.text)
+        self.assertEqual(self.client.get(path+'history?status=active').json()['items'], [])
+        first = self.client.get(path+'history').json()
+        self.assertEqual(first['next_offset'], 10)
+        self.assertEqual(len(first['items']), 10)
+        self.assertEqual(self.client.get(path+'history?offset=10').json()['items'][0]['plan']['name'], '0')
+
+    def test_two_clients_share_one_start_and_one_completion(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from uuid import UUID
+        from brewery_database.batch_plans import PostgresBatchPlans
+        payload = setup()
+        self.assertEqual(self.client.post(self.url, json=payload).status_code, 201)
+        key = UUID(payload['creation_id'])
+        plans = PostgresBatchPlans(self.engine)
+        for action in ('start', 'complete'):
+            barrier = Barrier(2)
+
+            def confirm():
+                barrier.wait(timeout=5)
+                return plans.confirm(key, action)
+
+            with ThreadPoolExecutor(max_workers=2) as workers:
+                results = [workers.submit(confirm) for _ in range(2)]
+                self.assertEqual(results[0].result(), results[1].result())
+        self.assertEqual(len(plans.history(0, 'completed')['items']), 1)

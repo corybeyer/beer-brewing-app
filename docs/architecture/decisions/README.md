@@ -20,6 +20,7 @@
 | [ADR-0016](0016-recipe-publication-check.md) | Proposed | Revision-bound completeness checks before recipe publication |
 | [ADR-0017](0017-manual-batch-plans.md) | Proposed | Manual batch plans tied to a published version |
 | [ADR-0018](0018-feature-ownership.md) | Proposed | Feature ownership within the existing workspace packages |
+| [ADR-0019](0019-brew-day-events.md) | Proposed | Confirmed brew-day events and timer recovery |
 
 See [open decisions](../../plan/open-decisions.md) for outstanding choices. Preserve existing statuses until a decision is explicitly accepted; the prototype's implementation is not automatic approval of its architecture.
 

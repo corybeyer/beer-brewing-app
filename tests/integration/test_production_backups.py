@@ -252,3 +252,28 @@ class ProductionBackupTests(PostgreSQLTestCase):
         self.assertTrue(metadata['verified'])
         self.assertEqual(metadata['revision'], SCHEMA_REVISION)
         self.assertEqual(store.load(value.id), value)
+
+    def test_completed_brew_session_survives_verified_restore(self):
+        from tests.fixtures.batch_support import save_ready_batch
+        plans, key = save_ready_batch(self.engine)
+        from uuid import uuid4
+        from brewery_database.brew_day import PostgresBrewDay
+        plans.confirm(key, 'start')
+        PostgresBrewDay(self.engine).timeline(key, dict(command=dict(action='note', note='Cooling'),
+                                                     event_id=uuid4(), expected_count=0))
+        plans.confirm(key, 'complete')
+        session_query = ('SELECT creation_id, started_at, completed_at, event_id, recorded_at, payload '
+                         'FROM brew_session JOIN brew_event USING (creation_id)')
+        expected = self.deployment.sql(session_query)
+        fingerprint = self.deployment.table_fingerprints
+        restored = []
+
+        def inspect_restore(database='brewery', query=None):
+            if database.startswith('brew_verify_'):
+                restored.append(self.deployment.sql(session_query, database))
+            return fingerprint(database, query)
+
+        with patch.object(self.deployment, 'table_fingerprints', side_effect=inspect_restore):
+            self.deployment.backup()
+        self.assertIn(str(key), expected)
+        self.assertEqual(restored, [expected])
